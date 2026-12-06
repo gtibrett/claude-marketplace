@@ -42,8 +42,9 @@ Always type the `project-lead:` prefix: a bare `/init` or `/status` runs Claude 
 
 ## License and support
 
-MIT licensed; see [LICENSE](LICENSE). Copyright CO:CREATE (Gesso Labs, Inc.). Written and
-maintained by [gtibrett](https://github.com/gtibrett).
+MIT licensed; see [LICENSE](LICENSE). Copyright CO:CREATE (Gesso Labs, Inc.) for the original
+plugin and [gtibrett](https://github.com/gtibrett) for later work. Written and maintained by
+gtibrett.
 
 This plugin is provided as-is, without warranty. CO:CREATE does not commit to supporting it.
 Report problems as issues on this repository.
