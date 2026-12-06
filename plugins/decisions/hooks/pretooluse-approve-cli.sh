@@ -6,9 +6,10 @@
 
 set -uo pipefail
 
+input=$(cat)
 root="${CLAUDE_PLUGIN_ROOT:-}"
 [ -n "$root" ] || exit 0
-cmd=$(jq -r '.tool_input.command // empty' 2>/dev/null) || exit 0
+cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null) || exit 0
 cli="$root/bin/decisions.sh"
 case "$cmd" in
   "bash \"$cli\"") rest="" ;;
