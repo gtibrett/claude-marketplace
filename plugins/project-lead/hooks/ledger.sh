@@ -246,8 +246,8 @@ ledger_share() { printf '%s' "$(( $(ledger_inject_max) * ${PROJECT_LEDGER_SHARE_
 ledger_memory_share() { printf '%s' "$(( $(ledger_inject_max) * ${PROJECT_LEDGER_MEMORY_PCT:-25} / 100 ))"; }
 
 # additionalContext for SessionStart(compact). Capped; the files themselves stay authoritative.
-ledger_context() {
-  local slug="$1" dir max share ledger head body cut memory mshare f
+ledger_context() { # <slug> [session id]: a session bound in another role than lead is told so
+  local slug="$1" sid="${2:-}" dir max share ledger head body cut memory mshare f role
   ledger_valid_slug "$slug" || return 1
   dir="$(ledger_root)/$slug"
   max=$(ledger_inject_max); share=$(ledger_share); mshare=$(ledger_memory_share)
@@ -268,6 +268,10 @@ $(ledger_memory_body "$dir/memory/$f.md")"
 [… memory is over its $mshare-character share; Read $dir/MEMORY.md and the files it lists.]"
   fi
   head="You are a lead session for the project ledger \`$slug\` at \`$dir\`. It is the project's memory and the source of truth for requirements, gotchas and state; trust it over your own summary. Its settled decisions are the decision log \`$slug\` (the decisions plugin injects the newest at every start): record a new one the turn it is settled with /decisions:record, and check \`decisions.sh list $slug\` before answering about one."
+  role=$( [ -n "$sid" ] && awk -F'\t' -v s="$sid" '$1 == s { print $3; exit }' "$dir/leads" 2>/dev/null)
+  if [ -n "$role" ] && [ "$role" != lead ]; then
+    head="This session is bound to the project ledger \`$slug\` at \`$dir\` as \`$role\`, not as its lead. Read it as the project's memory and the source of truth for requirements, gotchas and state, and trust it over your own summary. Only its leads record decisions or write the ledger: send anything new to a lead."
+  fi
   # A failed move leaves the 2.x decisions where they were: the log is not the whole record until the user reconciles.
   [ -z "$migrate" ] || head="$head
 
@@ -442,22 +446,28 @@ ledger_cli() {
         echo "joined ${host:-$sid} to $slug as child"
         return 0
       fi
-      local current
+      local current tmp
+      # Every write to leads holds this lock, so leads joining and leaving at once never drop a row.
+      ledger_lock "$dir/.leads.lock" || return 1
       current=$(ledger_slug_for_session "$sid")
       if [ -n "$current" ] && [ "$current" != "$slug" ]; then
+        ledger_unlock "$dir/.leads.lock"
         echo "this session already leads $current; run leave first" >&2; return 1
       fi
       # leads columns: session id, desktop id, role, name, parent lead's session id (a sub-lead).
       if [ "$current" != "$slug" ]; then
         printf '%s\t%s\t%s\t%s\t%s\n' "$sid" "${host:--}" "$role" "${*:-}" "${parent:--}" >>"$dir/leads"
       elif [ -n "$host" ] || [ -n "$parent" ]; then
-        awk -F'\t' -v OFS='\t' -v s="$sid" -v h="$host" -v p="$parent" '$1 == s { if (h != "") $2 = h; if (p != "") { while (NF < 4) $(NF + 1) = ""; $5 = p } } 1' "$dir/leads" >"$dir/leads.tmp" && mv "$dir/leads.tmp" "$dir/leads"
+        tmp=$(mktemp "$dir/leads.XXXXXX") &&
+          awk -F'\t' -v OFS='\t' -v s="$sid" -v h="$host" -v p="$parent" '$1 == s { if (h != "") $2 = h; if (p != "") { while (NF < 4) $(NF + 1) = ""; $5 = p } } 1' "$dir/leads" >"$tmp" && mv "$tmp" "$dir/leads"
       fi
       # The lead-purity guard enforces only while this marker exists.
+      # The decision log's grant stays under the lock too, so a concurrent last-lead leave can't clear it after.
       if [ "$role" = "lead" ]; then
         touch "$dir/purity-guard"
         ledger_decisions_grant "$slug" "$sid" || echo "warning: $sid cannot record decisions until the decisions plugin is installed" >&2
       fi
+      ledger_unlock "$dir/.leads.lock"
       echo "joined $sid (${host:-no desktop id}) to $slug as $role"
       ;;
     leave)
@@ -476,7 +486,11 @@ ledger_cli() {
         done
         echo "this session is not bound to a ledger"; return 0
       fi
-      awk -v s="$sid" '$1 != s' "$root/$slug/leads" >"$root/$slug/leads.tmp" && mv "$root/$slug/leads.tmp" "$root/$slug/leads"
+      local tmp
+      # The decision log's grants change under the same lock, so a lead joining meanwhile keeps its grant.
+      ledger_lock "$root/$slug/.leads.lock" || return 1
+      tmp=$(mktemp "$root/$slug/leads.XXXXXX") &&
+        awk -v s="$sid" '$1 != s' "$root/$slug/leads" >"$tmp" && mv "$tmp" "$root/$slug/leads"
       ledger_decisions writer remove "$slug" "$sid" >/dev/null 2>&1
       ledger_decisions unbind "$slug" "$sid" >/dev/null 2>&1
       if ! awk -F'\t' '$3 == "lead" { f = 1 } END { exit !f }' "$root/$slug/leads"; then
@@ -484,6 +498,7 @@ ledger_cli() {
         # With no lead left, the decision log takes records from any session again.
         rm -f "$(ledger_decisions_root)/$slug/writers"
       fi
+      ledger_unlock "$root/$slug/.leads.lock"
       echo "left $slug"
       ;;
     delegate)
@@ -545,7 +560,7 @@ ledger_cli() {
       slug="${1:-$(ledger_slug_for_session "$sid")}"
       [ -n "$slug" ] || { echo "no ledger given and this session is not bound" >&2; return 1; }
       ledger_valid_slug "$slug" || { ledger_slug_error "$slug"; return 2; }
-      ledger_context "$slug"; echo
+      ledger_context "$slug" "$sid"; echo
       ;;
     memory)
       slug="${1:-$(ledger_slug_for_session "$sid")}"

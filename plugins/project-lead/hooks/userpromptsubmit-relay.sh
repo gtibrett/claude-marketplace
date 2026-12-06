@@ -75,7 +75,7 @@ relay_one() { # <text after "<cross-session-message">
 }
 
 # Sender text for a backtick quote in the lead's context: backticks become quotes, cut at 200 characters.
-relay_quote() { local q="${1//\`/\'}"; [ "${#q}" -le 200 ] || q="${q:0:199}…"; printf '%s' "$q"; }
+relay_quote() { local sq="'" q; q="${1//\`/$sq}"; [ "${#q}" -le 200 ] || q="${q:0:199}…"; printf '%s' "$q"; }
 
 # A prompt may carry several messages; each gets its own instruction.
 silent="Post nothing for it, and no reply or acknowledgement to the sender."

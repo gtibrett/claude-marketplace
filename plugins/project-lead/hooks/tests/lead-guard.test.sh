@@ -71,6 +71,9 @@ expect deny "lead: fd redirection before gh pr create" "$lead" Bash "$(sh_ '2>/d
 expect deny "lead: spaced redirection before git push" "$lead" Bash "$(sh_ '< /dev/null git push')"
 expect deny "lead: unbalanced quote still caught" "$lead" Bash "$(sh_ 'git commit -m "wip')"
 expect deny "lead: git commit in a subshell" "$lead" Bash "$(sh_ '(git commit -m x)')"
+expect deny "lead: backslash-newline inside git" "$lead" Bash "$(sh_ $'gi\\\nt push')"
+expect deny "lead: backslash-newline hiding \$(" "$lead" Bash "$(sh_ $'echo "$\\\n(git push)"')"
+expect deny "lead: git push in backticks" "$lead" Bash "$(sh_ 'echo `git push`')"
 
 # Bound lead: allowed.
 expect allow "lead: Edit in the ledger root" "$lead" Edit "$(edit "$PROJECT_LEDGER_ROOT/demo-proj/LEDGER.md")"

@@ -4,7 +4,7 @@ description: Answer a question from the decision log, memory and reads only, in 
   nothing. Typed by the user as /decisions:ask <question>.
 argument-hint: "<question>"
 disable-model-invocation: true
-allowed-tools: Read, Grep, Glob, Bash(bash *decisions.sh* list*), Bash(bash *decisions.sh* path*), Bash(bash *decisions.sh* which*), Bash(bash *decisions.sh* logs*), Agent
+allowed-tools: Read, Grep, Glob, Agent
 ---
 
 # Decisions: ask

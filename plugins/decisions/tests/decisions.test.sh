@@ -84,7 +84,9 @@ check "unratified lists nothing now" [ -z "$(C list --unratified)" ]
 # --- parallel writers ---
 C init race >/dev/null
 for i in $(seq 1 12); do C record race --by Robin "Race $i." "Parallel writers." >/dev/null & done; wait
-check "12 parallel records get 12 distinct ids" [ "$(jq -rs 'map(.id) | unique | length' "$root/race/decisions.jsonl")" = 12 ]
+race_ids=$(jq -rs 'map(.id) | join(" ")' "$root/race/decisions.jsonl")
+[ "$(jq -rs 'map(.id) | unique | length' "$root/race/decisions.jsonl")" = 12 ] && pass "12 parallel records get 12 distinct ids" ||
+  fail "12 parallel records get 12 distinct ids: got $race_ids"
 C use demo >/dev/null
 
 # --- context ---

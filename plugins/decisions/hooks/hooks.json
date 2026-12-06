@@ -1,5 +1,5 @@
 {
-  "description": "decisions: the plugin's options and the CLI's location written to the decision root at every start; the newest current decisions injected into a session bound to a log on startup, resume and compaction; and a /decisions:ask turn held to reads (no edits, writes, sessions or state changes) from its prompt until it stops",
+  "description": "decisions: the plugin's options and the CLI's location written to the decision root at every start; the newest current decisions injected into a session bound to a log on startup, resume and compaction; a /decisions:ask turn held to reads (no edits, writes, sessions or state changes) from its prompt until it stops; and the plugin's own CLI approved without a prompt when it is called by its installed path with no other shell syntax",
   "hooks": {
     "SessionStart": [
       {
@@ -37,6 +37,15 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/pretooluse-ask.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/pretooluse-approve-cli.sh\""
           }
         ]
       }

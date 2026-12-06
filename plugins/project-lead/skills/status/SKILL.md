@@ -3,7 +3,7 @@ name: status
 description: Open or close this session's ledger pane beside the chat, which is the project's status.
   Typed by the user as /project-lead:status.
 disable-model-invocation: true
-allowed-tools: Bash(bash *ledger.sh*), mcp__ccd_directory__request_directory, mcp__ccd_view__show_pane
+allowed-tools: mcp__ccd_directory__request_directory, mcp__ccd_view__show_pane
 ---
 
 # Project lead: status

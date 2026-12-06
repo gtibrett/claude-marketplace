@@ -57,6 +57,15 @@ Claude Code marks a project session with `CLAUDE_CODE_PROJECTS_SESSION=1`, which
 and has only been seen in cloud threads, so a "Work locally" thread may keep its logs at home.
 `DECISIONS_IN_PROJECTS=0` keeps logs at home everywhere, and `DECISIONS_ROOT` always wins.
 
+## Permissions
+
+The skills call the plugin's CLI as `bash "${CLAUDE_PLUGIN_ROOT}/bin/decisions.sh" …`. A `PreToolUse` hook
+approves that call without a prompt only when it names the installed path exactly and the rest of the
+command has no `$`, backtick, redirection, separator, backslash or line break. Anything else gets
+the usual prompt, and your deny and ask rules still apply. Skills can't name the plugin's path in
+`allowed-tools`, and a glob such as `bash *decisions.sh*` would also match
+`bash -c '<anything>' decisions.sh`, so the skills pre-approve none of it.
+
 ## Network calls
 
 None from the hooks or the CLI. Publishing to a target other than `disk` goes through that tool's
@@ -151,6 +160,7 @@ dispatch the publisher, so the published log follows the local one.
 ```sh
 bash plugins/decisions/tests/decisions.test.sh
 bash plugins/decisions/tests/ask.test.sh
+bash plugins/decisions/tests/approve-cli.test.sh
 claude plugin test plugins/decisions   # the ratify mod
 ```
 

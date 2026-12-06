@@ -59,6 +59,15 @@ Report problems as issues on this repository.
 - **Optional: the plugin's mods enabled.** They were built and tested against Claude Code 2.1.332; the 2.3 surfaces (the cell beside the prompt, mode labels, right-click rows, notifications) may be missing from older builds. See [Mods](#mods).
 
 
+## Permissions
+
+The skills call the plugin's ledger CLI as `bash "${CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh" …`. A `PreToolUse` hook
+approves that call without a prompt only when it names the installed path exactly and the rest of the
+command has no `$`, backtick, redirection, separator, backslash or line break. Anything else gets
+the usual prompt, and your deny and ask rules still apply. Skills can't name the plugin's path in
+`allowed-tools`, and a glob such as `bash *ledger.sh*` would also match
+`bash -c '<anything>' ledger.sh`, so the skills pre-approve none of it.
+
 ## Network calls
 
 None by the hooks or the CLI. Publishing decisions is the decisions plugin's; see its README.
@@ -247,8 +256,10 @@ building: no Edit, MultiEdit, Write or NotebookEdit outside the ledger root, `.c
 session scratchpad and the memory directory, and no `git commit`, `git push`, `gh pr create` or
 `glab mr create`. The denial tells the lead to delegate to a child.
 
-It is a guard rail, not a sandbox: writes through other Bash routes (`bash -c`, `make`, scripts)
-are not caught, and without `jq` it allows everything. Lookups are not blocked; the standing
+It is a guard rail, not a sandbox, and it reads commands lexically. Writes through other Bash
+routes (redirections, `bash -c`, `eval`, `make`, scripts) are not caught, and neither is a commit,
+push or PR started through a wrapper or alias (`nice`, `xargs`, `/usr/bin/env`, `git -c alias.…`)
+or an API call such as `gh api …/pulls`. Without `jq` it allows everything. Lookups are not blocked; the standing
 rules send them to `lead-runner` (Haiku, no file-edit tools) to keep the lead's context small.
 `ledger.sh leave`, or deleting `purity-guard`, turns the guard off.
 
@@ -315,6 +326,7 @@ claude plugin test plugins/project-lead
 bash plugins/project-lead/hooks/tests/ledger.test.sh
 bash plugins/project-lead/hooks/tests/lead-guard.test.sh
 bash plugins/project-lead/hooks/tests/relay.test.sh
+bash plugins/project-lead/hooks/tests/approve-cli.test.sh
 ```
 
 The shell tests use the decisions plugin's CLI from `plugins/decisions`.

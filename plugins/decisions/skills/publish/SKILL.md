@@ -4,7 +4,7 @@ description: Publish the session's decision log to disk (PUBLISHED.md) or throug
   Notion, under the configured parent. Use when the user asks to publish, export or refresh a
   decision log; with no target, the publishTarget option decides.
 argument-hint: "[disk|notion|<adapter>] [slug]"
-allowed-tools: Read, Bash(bash *decisions.sh* publish*), Bash(bash *decisions.sh* config*), Bash(bash *decisions.sh* which*), Agent
+allowed-tools: Read, Agent
 ---
 
 # Decisions: publish

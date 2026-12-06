@@ -3,7 +3,6 @@ name: init
 description: Start a decision log, or bind this session to an existing one, so decisions can be recorded
   and are injected at every start. Use when the user asks to start or keep a decision log.
 argument-hint: "<slug> [title]"
-allowed-tools: Bash(bash *decisions.sh* init*), Bash(bash *decisions.sh* use*), Bash(bash *decisions.sh* logs*), Bash(bash *decisions.sh* which*), Bash(bash *decisions.sh* mode*)
 ---
 
 # Decisions: init
