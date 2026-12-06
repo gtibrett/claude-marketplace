@@ -34,6 +34,12 @@ MIT-licensed Claude Code plugin marketplace. Everything committed here is publis
   or account IDs. Use `Evil Brett Designs` or `gtibrett` for authorship fields.
 - No references to any employer, client or their products, code, names or features. This
   repo contains only work that is free to release under MIT.
+  - One exception: the `project-lead` plugin is released under a publishing agreement with
+    CO:CREATE (Gesso Labs, Inc.), which keeps the copyright under MIT. CO:CREATE may appear
+    only as the copyright holder in that plugin's `LICENSE` and README, and beside `gtibrett`
+    in its `plugin.json` author. Nothing else about CO:CREATE goes in: no internal system
+    names, data model, customer data, strategy or security work, and nothing about how
+    CO:CREATE works or uses AI.
 - No secrets, ever. Plugins must read credentials from environment variables and must
   write config that interpolates them (`${FONTAWESOME_PACKAGE_TOKEN}`), never literal
   values. Instructions that check a secret must not print it.
