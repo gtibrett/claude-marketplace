@@ -5,7 +5,7 @@ description: Make this session own part of a project ledger, as its lead, a sub-
   applies. Use when the user asks this session to lead, pick up, take over or restore a project or
   one of its phases.
 argument-hint: "<slug> [lead|child] [name] [--parent <lead session id>] [--force]"
-allowed-tools: Read, Bash(bash *ledger.sh*), mcp__ccd_directory__request_directory, mcp__ccd_view__show_pane
+allowed-tools: Read, mcp__ccd_directory__request_directory, mcp__ccd_view__show_pane
 ---
 
 # Project lead: own

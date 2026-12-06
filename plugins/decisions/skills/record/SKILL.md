@@ -4,7 +4,7 @@ description: Record a settled decision in the session's decision log, with its w
   Accountable, from the user's words or from the recent conversation. Use the turn a decision is
   settled, or when the user asks to record, log or stamp one.
 argument-hint: "[decision, or nothing to take it from the conversation]"
-allowed-tools: Bash(bash *decisions.sh* record*), Bash(bash *decisions.sh* which*), Bash(bash *decisions.sh* list*), Bash(bash *decisions.sh* mode*), Bash(git config user.name)
+allowed-tools: Bash(git config user.name)
 ---
 
 # Decisions: record

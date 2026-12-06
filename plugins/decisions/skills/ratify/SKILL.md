@@ -4,7 +4,7 @@ description: Ratify an unratified call Claude made in the decision log, on the u
   the user as /decisions:ratify <D#> [name].
 argument-hint: "<D#> [name]"
 disable-model-invocation: true
-allowed-tools: Bash(bash *decisions.sh* ratify*), Bash(bash *decisions.sh* list*), Bash(bash *decisions.sh* mode*), Bash(git config user.name)
+allowed-tools: Bash(git config user.name)
 ---
 
 # Decisions: ratify

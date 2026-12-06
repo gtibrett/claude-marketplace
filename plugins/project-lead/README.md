@@ -59,6 +59,15 @@ Report problems as issues on this repository.
 - **Optional: the plugin's mods enabled.** They were built and tested against Claude Code 2.1.332; the 2.3 surfaces (the cell beside the prompt, mode labels, right-click rows, notifications) may be missing from older builds. See [Mods](#mods).
 
 
+## Permissions
+
+The skills call the plugin's ledger CLI as `bash "${CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh" …`. A `PreToolUse` hook
+approves that call without a prompt only when it names the installed path exactly and the rest of the
+command has no `$`, backtick, redirection, separator, backslash or line break. Anything else gets
+the usual prompt, and your deny and ask rules still apply. Skills can't name the plugin's path in
+`allowed-tools`, and a glob such as `bash *ledger.sh*` would also match
+`bash -c '<anything>' ledger.sh`, so the skills pre-approve none of it.
+
 ## Network calls
 
 None by the hooks or the CLI. Publishing decisions is the decisions plugin's; see its README.
@@ -317,6 +326,7 @@ claude plugin test plugins/project-lead
 bash plugins/project-lead/hooks/tests/ledger.test.sh
 bash plugins/project-lead/hooks/tests/lead-guard.test.sh
 bash plugins/project-lead/hooks/tests/relay.test.sh
+bash plugins/project-lead/hooks/tests/approve-cli.test.sh
 ```
 
 The shell tests use the decisions plugin's CLI from `plugins/decisions`.
