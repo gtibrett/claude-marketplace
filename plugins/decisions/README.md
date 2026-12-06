@@ -23,8 +23,9 @@ or skill uses the name.
 
 ## License and support
 
-MIT. Copyright CO:CREATE (Gesso Labs, Inc.); see [LICENSE](LICENSE). Provided as-is: CO:CREATE does
-not offer support for it.
+MIT. Copyright CO:CREATE (Gesso Labs, Inc.) for the code it was split from and
+[gtibrett](https://github.com/gtibrett) for later work; see [LICENSE](LICENSE). Provided as-is:
+CO:CREATE does not offer support for it.
 
 ## Requirements
 
