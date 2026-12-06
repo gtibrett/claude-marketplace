@@ -247,8 +247,10 @@ building: no Edit, MultiEdit, Write or NotebookEdit outside the ledger root, `.c
 session scratchpad and the memory directory, and no `git commit`, `git push`, `gh pr create` or
 `glab mr create`. The denial tells the lead to delegate to a child.
 
-It is a guard rail, not a sandbox: writes through other Bash routes (`bash -c`, `make`, scripts)
-are not caught, and without `jq` it allows everything. Lookups are not blocked; the standing
+It is a guard rail, not a sandbox, and it reads commands lexically. Writes through other Bash
+routes (redirections, `bash -c`, `eval`, `make`, scripts) are not caught, and neither is a commit,
+push or PR started through a wrapper or alias (`nice`, `xargs`, `/usr/bin/env`, `git -c alias.…`)
+or an API call such as `gh api …/pulls`. Without `jq` it allows everything. Lookups are not blocked; the standing
 rules send them to `lead-runner` (Haiku, no file-edit tools) to keep the lead's context small.
 `ledger.sh leave`, or deleting `purity-guard`, turns the guard off.
 

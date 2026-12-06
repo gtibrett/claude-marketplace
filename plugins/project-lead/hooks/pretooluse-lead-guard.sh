@@ -107,11 +107,14 @@ segment_forbidden() {
 }
 
 bash_forbidden() {
-  local seg
+  local seg cmd="$1"
+  # Bash drops a backslash-newline before it splits words, so `gi\<newline>t push` runs git push.
+  cmd="${cmd//$'\\\n'/}"
+  # Backticks are command substitution, like $( ), so their contents are segments too.
   while IFS= read -r seg; do
     seg="${seg#"${seg%%[![:space:]({]*}"}"
     segment_forbidden "$seg" && return 0
-  done < <(tr ';&|()\n' '\n\n\n\n\n\n' <<<"$1")
+  done < <(tr ';&|()`\n' '\n\n\n\n\n\n\n' <<<"$cmd")
   return 1
 }
 
