@@ -221,6 +221,23 @@ check "the guard stays out of a project" [ -z "$(jq -n --arg s "$lead" '{session
 check "PROJECT_LEAD_IN_PROJECTS=1 keeps it on" has "$(jq -n --arg s "$lead" '{session_id: $s, source: "startup"}' | P env PROJECT_LEAD_IN_PROJECTS=1 bash "$hooks/sessionstart-ledger.sh")" "MEMORY.md"
 check "PROJECT_LEAD_IN_PROJECTS=0 turns it off anywhere" bash -c "! PROJECT_LEAD_IN_PROJECTS=0 CLAUDE_CODE_SESSION_ID=$lead bash '$cli' init off X 2>/dev/null"
 
+# --- concurrent own and leave ---
+# A lead re-running own (which rewrites its row) while others join and leave must not drop rows.
+CLAUDE_CODE_SESSION_ID=race-resident bash "$cli" init race "Race" >/dev/null
+CLAUDE_CODE_SESSION_ID=race-resident bash "$cli" own race lead >/dev/null
+CLAUDE_CODE_SESSION_ID=race-leaver bash "$cli" own race lead >/dev/null
+pids=()
+for i in $(seq 1 30); do
+  CLAUDE_CODE_SESSION_ID="race-$i" bash "$cli" own race lead >/dev/null 2>&1 & pids+=($!)
+  CLAUDE_CODE_SESSION_ID=race-resident CLAUDE_CODE_HOST_SESSION_ID="local_$i" bash "$cli" own race lead >/dev/null 2>&1 & pids+=($!)
+done
+CLAUDE_CODE_SESSION_ID=race-leaver bash "$cli" leave >/dev/null 2>&1 & pids+=($!)
+wait "${pids[@]}"
+check "concurrent own and leave keep every row" [ "$(grep -c . "$root/race/leads")" -eq 31 ]
+check "the leaver's row is gone" bash -c "! grep -q '^race-leaver' '$root/race/leads'"
+check "the guard marker survives while leads remain" [ -f "$root/race/purity-guard" ]
+check "no temporary leads files are left" [ -z "$(ls "$root/race" | grep '^leads\.')" ]
+
 # --- jq ---
 nojqbin="$tmp/nojq"; mkdir -p "$nojqbin"
 for t in bash cat dirname date sed awk grep tr stat mkdir rmdir; do ln -s "$(command -v "$t")" "$nojqbin/$t"; done

@@ -442,20 +442,25 @@ ledger_cli() {
         echo "joined ${host:-$sid} to $slug as child"
         return 0
       fi
-      local current
+      local current tmp
+      # Every write to leads holds this lock, so leads joining and leaving at once never drop a row.
+      ledger_lock "$dir/.leads.lock" || return 1
       current=$(ledger_slug_for_session "$sid")
       if [ -n "$current" ] && [ "$current" != "$slug" ]; then
+        ledger_unlock "$dir/.leads.lock"
         echo "this session already leads $current; run leave first" >&2; return 1
       fi
       # leads columns: session id, desktop id, role, name, parent lead's session id (a sub-lead).
       if [ "$current" != "$slug" ]; then
         printf '%s\t%s\t%s\t%s\t%s\n' "$sid" "${host:--}" "$role" "${*:-}" "${parent:--}" >>"$dir/leads"
       elif [ -n "$host" ] || [ -n "$parent" ]; then
-        awk -F'\t' -v OFS='\t' -v s="$sid" -v h="$host" -v p="$parent" '$1 == s { if (h != "") $2 = h; if (p != "") { while (NF < 4) $(NF + 1) = ""; $5 = p } } 1' "$dir/leads" >"$dir/leads.tmp" && mv "$dir/leads.tmp" "$dir/leads"
+        tmp=$(mktemp "$dir/leads.XXXXXX") &&
+          awk -F'\t' -v OFS='\t' -v s="$sid" -v h="$host" -v p="$parent" '$1 == s { if (h != "") $2 = h; if (p != "") { while (NF < 4) $(NF + 1) = ""; $5 = p } } 1' "$dir/leads" >"$tmp" && mv "$tmp" "$dir/leads"
       fi
       # The lead-purity guard enforces only while this marker exists.
+      [ "$role" = "lead" ] && touch "$dir/purity-guard"
+      ledger_unlock "$dir/.leads.lock"
       if [ "$role" = "lead" ]; then
-        touch "$dir/purity-guard"
         ledger_decisions_grant "$slug" "$sid" || echo "warning: $sid cannot record decisions until the decisions plugin is installed" >&2
       fi
       echo "joined $sid (${host:-no desktop id}) to $slug as $role"
@@ -476,14 +481,19 @@ ledger_cli() {
         done
         echo "this session is not bound to a ledger"; return 0
       fi
-      awk -v s="$sid" '$1 != s' "$root/$slug/leads" >"$root/$slug/leads.tmp" && mv "$root/$slug/leads.tmp" "$root/$slug/leads"
-      ledger_decisions writer remove "$slug" "$sid" >/dev/null 2>&1
-      ledger_decisions unbind "$slug" "$sid" >/dev/null 2>&1
+      local tmp last=0
+      ledger_lock "$root/$slug/.leads.lock" || return 1
+      tmp=$(mktemp "$root/$slug/leads.XXXXXX") &&
+        awk -v s="$sid" '$1 != s' "$root/$slug/leads" >"$tmp" && mv "$tmp" "$root/$slug/leads"
       if ! awk -F'\t' '$3 == "lead" { f = 1 } END { exit !f }' "$root/$slug/leads"; then
         rm -f "$root/$slug/purity-guard"
-        # With no lead left, the decision log takes records from any session again.
-        rm -f "$(ledger_decisions_root)/$slug/writers"
+        last=1
       fi
+      ledger_unlock "$root/$slug/.leads.lock"
+      ledger_decisions writer remove "$slug" "$sid" >/dev/null 2>&1
+      ledger_decisions unbind "$slug" "$sid" >/dev/null 2>&1
+      # With no lead left, the decision log takes records from any session again.
+      [ "$last" = 0 ] || rm -f "$(ledger_decisions_root)/$slug/writers"
       echo "left $slug"
       ;;
     delegate)
