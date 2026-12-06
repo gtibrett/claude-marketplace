@@ -58,6 +58,7 @@ check "an observer may not record" bash -c "! CLAUDE_CODE_SESSION_ID=dddd bash '
 obs_start=$(jq -n '{session_id: "dddd", source: "compact"}' | bash "$hooks/sessionstart-ledger.sh")
 check "an observer's start is not told it is a lead" lacks "$obs_start" "You are a lead session"
 check "an observer's start names its role" has "$obs_start" 'as `observer`, not as its lead'
+check "an observer's context command names its role" has "$(CLAUDE_CODE_SESSION_ID=dddd bash "$cli" context demo)" 'as `observer`, not as its lead'
 check "an observer's precompact says nothing" [ -z "$(jq -n '{session_id: "dddd"}' | bash "$hooks/precompact-ledger.sh")" ]
 check "a lead's start still says lead" has "$(jq -n --arg s "$lead" '{session_id: $s, source: "compact"}' | bash "$hooks/sessionstart-ledger.sh")" "You are a lead session"
 CLAUDE_CODE_SESSION_ID=dddd bash "$cli" leave >/dev/null
@@ -241,6 +242,7 @@ wait "${pids[@]}"
 check "concurrent own and leave keep every row" [ "$(grep -c . "$root/race/leads")" -eq 31 ]
 check "the leaver's row is gone" bash -c "! grep -q '^race-leaver' '$root/race/leads'"
 check "the guard marker survives while leads remain" [ -f "$root/race/purity-guard" ]
+check "the decision log keeps a writers file while leads remain" [ -s "$DECISIONS_ROOT/race/writers" ]
 check "no temporary leads files are left" [ -z "$(ls "$root/race" | grep '^leads\.')" ]
 
 # --- jq ---
