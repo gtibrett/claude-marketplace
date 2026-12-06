@@ -4,8 +4,12 @@ description: Publishes a decision log through a publish adapter (Notion or anoth
 model: haiku
 effort: low
 color: green
-disallowedTools: Edit, MultiEdit, Write, NotebookEdit, Agent
+disallowedTools: Edit, MultiEdit, Write, NotebookEdit, Agent, SendMessage, WebFetch, WebSearch, mcp__ccd_session, mcp__ccd_session_mgmt
 ---
+
+<!-- No `tools` allowlist: an adapter's connector has a server name that differs per environment, so it
+can't be listed ahead of time. The deny list removes everything else this agent never needs: edits,
+subagents, sessions, messaging and the web. Bash stays for the plugin's CLI. -->
 
 You publish one decision log through one adapter. Your prompt names the target, the mode (`push`
 unless told otherwise) and the slug, for example `notion push my-project`. The CLI is
