@@ -96,33 +96,6 @@ ledger_decisions() {
   ' "$file" "$file"
 }
 
-# Appends handoff sections 2 and 6 to INBOX.md, minus lines citing a recorded D-number.
-ledger_inbox_from_handoff() {
-  local slug="$1" handoff="$2" dir body ids
-  ledger_valid_slug "$slug" || return 0
-  dir="$(ledger_root)/$slug"
-  [ -f "$handoff" ] && [ -d "$dir" ] || return 0
-  ids=$(grep -oE '^- \*\*D[0-9]+\*\*' "$dir/DECISIONS.md" 2>/dev/null | tr -dc 'D0-9\n' | tr '\n' ' ')
-  body=$(awk '/^## 2\. /{p=1} /^## 3\. /{p=0} /^## 6\. /{p=1} /^## 7\. /{p=0} p' "$handoff" | sed 's/^## /### /' |
-    awk -v ids="$ids" '
-      BEGIN { n = split(ids, a, " "); for (i = 1; i <= n; i++) known[a[i]] = 1 }
-      /^#/ { print; next }
-      {
-        s = $0; cites = 0
-        while (match(s, /D[0-9]+/)) {
-          d = substr(s, RSTART, RLENGTH)
-          before = RSTART > 1 ? substr(s, RSTART - 1, 1) : ""
-          after = substr(s, RSTART + RLENGTH, 1)
-          if (before !~ /[A-Za-z0-9_-]/ && after !~ /[A-Za-z_]/ && (d in known)) cites = 1
-          s = substr(s, RSTART + RLENGTH)
-        }
-        if (!cites) print
-      }')
-  # Headings and _none_ alone are not a capture; appending them would flag a false unreconciled inbox.
-  grep -vE '^###? |^_none_$|^[[:space:]]*$' <<<"$body" | grep -q . || return 0
-  printf '\n## Captured at compaction %s\n\n%s\n' "$(date '+%F %H:%M')" "$body" >>"$dir/INBOX.md"
-}
-
 # Text for the summarizer: settled facts live on disk, so the summary only carries the live thread.
 ledger_compact_instructions() {
   local dir
@@ -148,16 +121,14 @@ ledger_share() {
 
 # additionalContext for SessionStart(compact). Capped; the files themselves stay authoritative.
 ledger_context() {
-  local slug="$1" dir max share ledger decisions inbox_note="" cli head fixed budget total kept body
+  local slug="$1" dir max share ledger decisions cli head fixed budget total kept body
   ledger_valid_slug "$slug" || return 1
   dir="$(ledger_root)/$slug"
   max=$(ledger_inject_max)
   share=$(ledger_share)
   ledger=$(cat "$dir/LEDGER.md" 2>/dev/null)
-  [ -s "$dir/INBOX.md" ] && grep -q '[^[:space:]]' "$dir/INBOX.md" &&
-    inbox_note=" INBOX.md has unreconciled captures: run \`/project:sync\` before other work."
   cli="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/ledger.sh"
-  head="You are a lead session for the project ledger \`$slug\` at \`$dir\`. It is the source of truth for settled decisions and project state; trust it over your own summary. Before answering the user or a child session about a settled decision, run: bash \"$cli\" decisions $slug --current. Record each new settled decision the turn it is settled with: bash \"$cli\" decide $slug --by <name|lead> [--consulted \"<name> <link>\"] [--kind product|architecture|process] [--supersedes D<n>] [--from <child session id>] \"<decision>\" \"<why>\". When the user confirms a lead decision: bash \"$cli\" ratify $slug D<n> --by <name>.$inbox_note"
+  head="You are a lead session for the project ledger \`$slug\` at \`$dir\`. It is the source of truth for settled decisions and project state; trust it over your own summary. Before answering the user or a child session about a settled decision, run: bash \"$cli\" decisions $slug --current. Record each new settled decision the turn it is settled with: bash \"$cli\" decide $slug --by <name|lead> [--consulted \"<name> <link>\"] [--kind product|architecture|process] [--supersedes D<n>] [--from <child session id>] \"<decision>\" \"<why>\". When the user confirms a lead decision: bash \"$cli\" ratify $slug D<n> --by <name>."
   if [ "${#ledger}" -gt "$share" ]; then
     ledger="${ledger:0:share}
 [… LEDGER.md is over its $share-character share; Read $dir/LEDGER.md for the rest.]"
@@ -456,14 +427,9 @@ ledger_doctor_deps() {
   else
     echo "  statusline mod: unknown (no fresh CONTEXT file). Fix: enable the plugin's mods and join a lead"
   fi
-  if [ "${COMPACT_HANDOFF_GATE_AUTO:-}" = 1 ] && [ "${COMPACT_HANDOFF_GATE_MANUAL:-}" = 1 ]; then
-    echo "  handoff gate: ok (auto and manual compactions are captured to INBOX.md)"
-  else
-    echo "  handoff gate: unknown (not visible in this shell: auto=${COMPACT_HANDOFF_GATE_AUTO:-unset}, manual=${COMPACT_HANDOFF_GATE_MANUAL:-unset}). Fix: set both to 1 in settings env to capture compactions into INBOX.md"
-  fi
 }
 
-# Read-only health check for one ledger: guard, LEDGER.md size, INBOX, children.tsv, lead context.
+# Read-only health check for one ledger: guard, LEDGER.md size, children.tsv, lead context.
 ledger_doctor() {
   local slug="$1" dir share len ctx newest="" f age rules
   dir="$(ledger_root)/$slug"
@@ -481,11 +447,6 @@ ledger_doctor() {
     printf '  standing rules: %s of %s characters%s\n' "${#rules}" "$share" "$([ "${#rules}" -gt "$share" ] && echo ', OVER its cap: truncated on injection')"
   else
     echo "  standing rules: missing (hooks/lead-rules.md)"
-  fi
-  if [ -s "$dir/INBOX.md" ] && grep -q '[^[:space:]]' "$dir/INBOX.md"; then
-    echo "  INBOX.md: has captures; run /project:sync"
-  else
-    echo "  INBOX.md: empty"
   fi
   if [ -f "$dir/children.tsv" ]; then echo "  children.tsv: present"; else echo "  children.tsv: missing"; fi
   while read -r f; do
@@ -740,7 +701,7 @@ ledger_cli() {
       fi
       [ -f "$dir/DECISIONS.md" ] || printf '# Decisions: %s\n\nAppend-only. A superseded decision stays; the newer one names it.\n\n' "${*:-$slug}" >"$dir/DECISIONS.md"
       [ -f "$dir/children.tsv" ] || printf '%s\n' "$LEDGER_CHILD_COLUMNS" >"$dir/children.tsv"
-      touch "$dir/INBOX.md" "$dir/leads"
+      touch "$dir/leads"
       echo "$dir"
       ;;
     join)

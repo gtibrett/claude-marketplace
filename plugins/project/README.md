@@ -29,15 +29,11 @@ Report problems as issues on this repository.
   the `ledger-pane` mod docks the ledger beside the chat. Both need Claude Code 2.1.287 or later.
 - **Optional: a connector for your publish target**, when `publishTarget` is not `disk` (the
   Notion connector for `notion`). Without it the publisher says so and asks you to enable it.
-- **Handoff capture** (recommended). Set `COMPACT_HANDOFF_GATE_AUTO=1` and
-  `COMPACT_HANDOFF_GATE_MANUAL=1` in your settings `env` so each compaction's handoff is captured
-  into the ledger's `INBOX.md`. Without them nothing is captured there; the ledger still
-  re-injects.
 
 `ledger.sh doctor [slug]` checks all of this except the ledger pane. It prints a dependencies block (`jq`, `gh` as optional, desktop
-app, statusline mod, handoff gate), each line marked ok, missing or unknown with a one-line
+app, statusline mod), each line marked ok, missing or unknown with a one-line
 fix, then per ledger: guard on or off, `LEDGER.md` size against its injection share, standing
-rules size, `INBOX.md` captures, `children.tsv`, the newest context reading and the last
+rules size, `children.tsv`, the newest context reading and the last
 compaction attempt. It is read-only and never fails on a missing dependency.
 
 ## Install and update
@@ -63,8 +59,8 @@ identifies the session by `CLAUDE_CODE_SESSION_ID`, so run it from the session's
 
 ### init (typed by the user)
 
-`/project:init <slug> <title>` creates the ledger, seeds it from decision logs, plans and
-handoffs you point it at, joins the session as lead, offers publishing if `publishTarget` is not
+`/project:init <slug> <title>` creates the ledger, seeds it from decision logs and plans
+you point it at, joins the session as lead, offers publishing if `publishTarget` is not
 `disk`, and runs `project-planner` for the first plan. The model never invokes it. Afterward set
 the lead's effort to low; `project-planner` carries the high-effort turns.
 
@@ -99,11 +95,6 @@ up, then adds model, effort
 and state from the session list, the model mix and relay gaps. `STATUS.md` is generated and never
 injected.
 
-### sync
-
-`/project:sync` reconciles `INBOX.md` (captures from compactions) into `LEDGER.md` and
-`DECISIONS.md`, then empties it. `doctor` flags when captures are waiting.
-
 ### archive (lead only)
 
 `/project:archive [--dry-run]` archives children whose PRs are all merged or closed, skipping
@@ -122,8 +113,7 @@ pane instead.
 
 See [ledger-files.md](references/ledger-files.md). In short: `LEDGER.md` is living state (under
 about 150 lines), `DECISIONS.md` is append-only (`ledger.sh decide` takes a lock so two leads
-never reuse a number), `INBOX.md` holds compaction captures, `leads` and `children.tsv` are the
-rosters. `PROJECT_LEDGER_ROOT` moves the ledger root.
+never reuse a number), and `leads` and `children.tsv` are the rosters. `PROJECT_LEDGER_ROOT` moves the ledger root.
 
 `ledger.sh` commands: `init`, `join`, `leave`, `delegate`, `which`, `decide`, `ratify`,
 `decisions [--current|--unratified|--all]`, `child`, `archived`, `publish`, `status`, `doctor`,
@@ -147,13 +137,13 @@ When a ledger has a `purity-guard` file (created when a lead joins, removed when
 leaves), two `PreToolUse` checks apply:
 
 - **Purity.** The lead and its subagents (which share its session id) may not Edit, MultiEdit,
-  Write or NotebookEdit outside the ledger root, `.claude/plans/`, `.claude/handoffs/`, the session
+  Write or NotebookEdit outside the ledger root, `.claude/plans/`, the session
   scratchpad and the memory directory, and may not run `git commit`, `git push` or
   open a PR from the command line (`gh pr create`, `glab mr create`).
 - **Lead calls.** A bound lead's own calls are restricted to coordination: this plugin's
   `ledger.sh` (no chaining, substitution or redirects), session start, stop, archive, title and
   sidebar tools, PR `get_status`, `bind_pr`, `set_monitor` and `unbind_pr` (not `set_auto_merge`), `Agent`, messaging, `AskUserQuestion`, the task list, plan mode, `Skill`,
-  `ToolSearch`, and reads inside the ledger root, `.claude/plans/`, `.claude/handoffs/`, the session
+  `ToolSearch`, and reads inside the ledger root, `.claude/plans/`, the session
   scratchpad, the memory directory and its own session's shared notes folder. Everything else is denied with "send this to `lead-runner`". A call from a
   subagent (it carries an `agent_id`) keeps its lookups.
 
@@ -169,8 +159,7 @@ allowed directories, and without `jq` it allows everything. `ledger.sh leave`, o
 
 - **PreCompact** tells the summarizer the ledger holds settled facts, so the summary keeps only
   the live thread.
-- **SessionStart (compact)** moves the handoff for this compaction (if captured) into `INBOX.md`,
-  then re-injects `LEDGER.md` and the newest current decisions, capped at
+- **SessionStart (compact)** re-injects `LEDGER.md` and the newest current decisions, capped at
   `PROJECT_LEDGER_INJECT_MAX` characters (default 9000). `LEDGER.md` gets
   `PROJECT_LEDGER_SHARE_PCT` of that (default 50%).
 - **The `statusline` mod** draws one row above the prompt (role and slug on the left, a metric on
@@ -238,68 +227,10 @@ A SessionStart hook writes them to `~/.claude/ledgers/config`; `ledger.sh config
 
 ```bash
 claude plugin test plugins/project
-bash plugins/project/hooks/tests/plugin-split.test.sh
 bash plugins/project/hooks/tests/ledger.test.sh
 bash plugins/project/hooks/tests/lead-guard.test.sh
 ```
 
 ## Changelog
 
-- **1.18.0** — Tool agnostic. `lead-runner` uses whatever tracker, docs and code-host connectors or CLIs the session has (Linear, Jira, Notion, GitHub and GitLab are examples, not requirements). `gh` is optional: `status` reads PR state only for GitHub repositories when it is installed and lists other repositories under "Not checked"; `doctor` marks it optional. Child repos on other code hosts are recorded as `host/path`. `ledger-publisher` and the auto-push hook work for any non-disk `publishTarget` through its `publish-ledger-to-<target>` skill. The guard also denies `glab mr create` to leads.
-  Published in the `gtibrett` marketplace as `project`: skills, agents and install paths are `project:*` and `project@gtibrett` (formerly `project-lead`).
-- **1.17.3** — The init skill's description drops angle brackets, which claude.ai's marketplace sync flagged as XML tags and stripped.
-- **1.17.2** — Quieter event replies. Leads and children stay silent on stale bot posts, pending checks and PRs still awaiting review or merge; newly mergeable PRs share one line; PRs are written as `repo[PR n]` links, not `owner/repo#n` with a title.
-- **1.17.1** — The statusline redraws after a compaction from a `session.compact` hook: `Compacting...` shows for any compaction (button, typed or automatic) and the count and red cue update from the engine's post-compaction size. Before, the button cleared its flag when `command.run` returned and re-read a stale `session.usage()`, so the old count stayed.
-- **1.17.0** — The `Compact` button is always shown on a lead's row, shows `Compacting...` while it runs and re-reads the context size when it ends. `delegate` always proposes a chip so you can change model, effort and permission mode, preselects a model named in the request, and has the child record itself in `children.tsv` when started. The published ledger now carries every decision, whatever its kind (process and untyped included); the auto-push hook fires for any decision. `join <slug> child` and `leave` work for child sessions, and `leave` detaches a child to top level via `detach_session`.
-- **1.16.0** — A bound lead may bind a PR, arm auto-fix on it and track it (for example the feature → trunk integration PR): the guard allows `bind_pr` and `set_monitor`; `set_auto_merge` stays denied. Standing rule 1 now says CI, conflict and review fixes on a lead-owned PR still go to a child or the PR's author.
-- **1.15.2** — The `statusline` row no longer shows `…` for a lead with no measurement yet (a resumed session before its first turn ends): it shows the last count written to `CONTEXT.<sid>`, or none. Row items are vertically centred.
-- **1.15.1** — The statusline `Compact` button runs `/compact` through `$.command.run`; a submitted `/compact` was dropped in desktop sessions, so the button only ever filled the prompt box.
-- **1.15.0** — The `statusline` row is redesigned: role label and slug on the left (the slug of a sub-lead or child is a link to its lead's session), the metric on the right (tokens for leads, state for children). Over `leadCompactTokens` the count turns red and a `Compact` button appears that submits `/compact`, falling back to putting `/compact` in the prompt box.
-- **1.14.1** — New standing lead rule: text for the user never uses a ledger short code (D#, R#, A#, W#, N#) on its own; it says in plain English what the code is and links the source where one exists. Added to the relay and brief templates; wording of the other standing rules tightened to stay under the 3000-character cap.
-- **1.14.0** — The `lead-compact` mod becomes the `statusline` mod: it no longer calls compact (every attempt failed in desktop sessions) and writes no `COMPACT.<sid>` log; `leadCompactTokens` now turns the status line's count into a red `COMPACT`. Leads show `[slug] [lead|sub-lead] <tokens>` (`join --parent` marks a sub-lead), children `[slug] [state]`. The ledger pane refreshes on load, turn end and ledger-writing tool calls instead of every 2 seconds. `join` no longer sends the lead to read `hooks/lead-rules.md` (the SessionStart hook injects the rules) and carries on when the app refuses the directory grant. `doctor` drops the compaction-attempt line.
-- **1.13.0** — Notion publishing runs by itself: a PostToolUse hook on `ledger.sh decide` has the lead dispatch the new Haiku `ledger-publisher` agent, which inits the page on the first push. The publish skill now uses `notion:notion-api` (connector only as fallback). STATUS.md's unpublished count shares one helper with `publish --pending` and is refreshed after `decide` and `--mark`, so it no longer lags.
-- **1.12.0** — One skill per mode: `/project:init`, `join`, `leave`, `delegate`, `sync`, `status`, `archive`, `ledger`; `/project <mode>` is gone. `bind` is now `join` and `unbind` is now `leave`, in the skills and `ledger.sh`, with no aliases. `join` refuses a session listed in `children.tsv` unless `--force`. New `delegate` starts a child with the brief template filled from the ledger and records it with the new `ledger.sh delegate`, which any session may run. `join`, `delegate`, `sync`, `status` and `archive` are model-invocable; `init`, `leave` and `ledger` are typed by the user. Standing rules now live only in `hooks/lead-rules.md`; references move to `references/`.
-- **1.11.0** — Standing rules injected for a bound lead on startup, resume and compaction (`hooks/lead-rules.md`, own 3000-character cap); `doctor` reports their size.
-- **1.10.0** — Lead compaction moves to its own mod, `mods/lead-compact/`, and now works: it used to call compact from inside `session.measure`, where the call never took effect, and the error was swallowed. It now compacts from `turn.complete` of the turn that crosses `leadCompactTokens`, once per crossing, retries a rejected call, and logs each attempt to `<ledger>/COMPACT.<sid>`, which `ledger.sh doctor` shows. The ledger pane mod only draws the pane.
-- **1.9.5** — Lead guard: a bound lead may rename sessions (`set_session_title`) and set sidebar state (`mark_completed`, `set_unread`, `set_pinned`, `move_sessions`).
-- **1.9.4** — `ledger.sh doctor` prints a dependencies block (jq, gh, desktop app, lead-compaction mod, handoff gate); README gains a Requirements section.
-- **1.9.3** — License and cleanup: MIT `LICENSE`, `license` in `plugin.json`; private names and decision citations removed from shipped text. README 1.9.0 and 1.7.0 entries lose their D-number references.
-- **1.9.2** — Model choice lives in one file, `skills/project/references/model-routing.md`; the brief template, planner agent and skill point to it instead of restating it.
-- **1.9.1** — Lead guard: `ledger.sh` from the plugin's installed paths (`~/.claude/plugins/cache/<marketplace>/project/<version>/hooks/`, the marketplace checkout, pinned to this plugin's marketplace, and the expanded `$CLAUDE_PLUGIN_ROOT`) is allowed, so `doctor` and `decide` work in a lead whose hook was loaded from an older install. Chaining, substitutions and redirects stay denied.
-- **1.9.0** — Lead guard gaps: a bound lead may Read its own desktop session's shared notes
-  folder (resolved through symlinks) and call `stop_session`. Skill rule 2 delegates with
-  `start_session` and the brief template only. New read-only `ledger.sh doctor [slug]`.
-- **1.8.0** — `archive` mode (`/project archive [--dry-run]`) archives children whose PRs are all
-  merged or closed, skipping running, waiting and stacked-on children. New `ledger.sh archived`
-  edits the roster; the lead guard allows `archive_session`.
-- **1.7.0** — Wider lead guard: a bound lead's own calls are limited to `ledger.sh`,
-  sessions, agents, messaging, asking the user, the task list and reads in the ledger root and
-  `.claude/plans/`; other calls are denied with "send this to `lead-runner`". Subagents
-  (`agent_id` set) and non-lead roles keep their lookups. The guard's matcher is now every tool, with a one-`grep` exit for unbound sessions.
-
-- **1.5.0** — Publishing adapters: `ledger.sh publish` (disk render, `--pending`, `--stale`,
-  `--mark`, `--mark-superseded`, `--url`), a `published` file, `status` reports unpublished decisions, and the
-  `publish-ledger-to-disk` and `publish-ledger-to-notion` skills.
-- **1.4.0** — Skill v2: standing rules for a pure coordinating lead (never owns a PR, lifted in 1.16.0; delegates
-  through `/fan-out sessions` or `start_session` with the brief template, delegates never `decide`, every
-  question to the user uses the relay template, consults follow `consultChannels`, every decision
-  names Accountable and Consulted). New `project-planner` agent for planning turns; `init` runs it
-  for the first plan, offers publishing and records the answer as the first decision, and tells
-  the user to set the lead's effort to low. `status` adds model, effort and state from the session
-  list, the model mix, unratified calls, unpublished decisions and relay gaps. The ledger template
-  gains a Relay gaps section.
-- **1.3.0** — Ledger pane mod moved in from a dev mod: renders `STATUS.md`, current and unratified
-  decisions, the published-page link and `LEDGER.md`; `/project ledger` toggles it.
-- **1.2.0** — Ledger core: `decide` records Accountable, Consulted, kind, the child it was settled
-  in and what it supersedes, and refuses non-lead sessions; `ratify` confirms a lead's call;
-  `decisions --current` and re-injection hide superseded rows, with `LEDGER.md` held to a fixed
-  share; `status` generates `STATUS.md` from GitHub; started children land in `children.tsv` by
-  hook; INBOX captures skip recorded decisions. Old decision rows parse unchanged. The template
-  drops the Sessions table and PR columns. `decide` now requires `--by`. Binding a lead writes
-  `purity-guard`, which the purity hook checks; unbinding the last lead removes it.
-- **1.1.0** — Lead-purity guard: a `PreToolUse` hook that denies source edits, commits, pushes
-  and `gh pr create` to bound leads and their subagents, enabled per ledger by a `purity-guard` file.
-- **1.0.0** — Moved out of the utilities plugin (utilities 0.12.0) with no change to the ledger or
-  the skill. Adds its own compaction hooks, the options file and `ledger.sh config`. A lead no
-  longer gets a handoff on every compaction by default: set `COMPACT_HANDOFF_GATE_AUTO=1` and
-  `COMPACT_HANDOFF_GATE_MANUAL=1` for lead sessions so each compaction feeds `INBOX.md`.
+- **1.18.0** — First public release.

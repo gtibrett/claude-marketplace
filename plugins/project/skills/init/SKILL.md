@@ -16,8 +16,8 @@ The CLI is `bash "${CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh" <command>`. It identifi
 
 1. `ledger.sh init <slug> <title>`. The slug is kebab-case and names the project, not a ticket.
 2. Seed it from sources already in context or named by the user: decision logs (keep their
-   original D-numbers so existing references stay valid), plan files, PRDs, recent handoffs in
-   `.claude/handoffs/`, and the desktop session list for the roster. Copy decisions verbatim as
+   original D-numbers so existing references stay valid), plan files, PRDs
+   and the desktop session list for the roster. Copy decisions verbatim as
    `- **D<n>** · <original date or "pre-ledger"> · …` lines; do not paraphrase settled wording.
 3. Fill every `LEDGER.md` section, writing `_none_` where something is unknown, never a guess.
 4. Join as the lead: `ledger.sh join <slug> lead "<session title>"`, then open the ledger beside the chat as in the `join` skill's step 2.

@@ -25,6 +25,7 @@ L init demo "Demo" >/dev/null
 L join demo lead "demo lead" >/dev/null
 dec="$PROJECT_LEDGER_ROOT/demo/DECISIONS.md"
 check "init writes children.tsv header" grep -q '^# session' "$PROJECT_LEDGER_ROOT/demo/children.tsv"
+check "init writes no INBOX.md" [ ! -e "$PROJECT_LEDGER_ROOT/demo/INBOX.md" ]
 
 # --- purity-guard marker ---
 g="$PROJECT_LEDGER_ROOT/demo/purity-guard"
@@ -172,34 +173,9 @@ check "superseded D1 not injected" lacks "$ctx" "**D1**"
 check "head teaches new decide syntax" has "$ctx" "--by <name|lead>"
 unset PROJECT_LEDGER_INJECT_MAX
 
-# --- INBOX filter ---
-cat >"$tmp/handoff.md" <<'EOF'
-# Handoff
-## 1. Goal
-g
-## 2. Decisions already made
-- Ship daily (D3).
-- Use the new runner, not recorded yet.
-- ABC-D3 lookalike stays.
-## 3. Files
-_none_
-## 6. Open risks and TODOs
-- D99 is not a real decision, keep this.
-## 7. Next
-x
-EOF
+# --- helpers sourced for the tests below ---
 # shellcheck source=../ledger.sh
 . "$cli"
-ledger_inbox_from_handoff demo "$tmp/handoff.md"
-inbox=$(cat "$PROJECT_LEDGER_ROOT/demo/INBOX.md")
-check "INBOX skips line citing D3" lacks "$inbox" "Ship daily"
-check "INBOX keeps unrecorded decision" has "$inbox" "new runner"
-check "INBOX keeps lookalike id" has "$inbox" "ABC-D3"
-check "INBOX keeps unknown D-number" has "$inbox" "D99 is not"
-: >"$PROJECT_LEDGER_ROOT/demo/INBOX.md"
-printf '## 2. Decisions\n- Done in D3.\n## 3. x\n' >"$tmp/h2.md"
-ledger_inbox_from_handoff demo "$tmp/h2.md"
-check "all-cited capture appends nothing" [ ! -s "$PROJECT_LEDGER_ROOT/demo/INBOX.md" ]
 
 # --- roster hook ---
 git -C "$tmp" init -q repo-a && git -C "$tmp/repo-a" remote add origin git@github.com:acme/app.git
@@ -358,13 +334,12 @@ check "doctor names the ledger" has "$out" "doc"
 check "doctor: guard on after lead join" has "$out" "guard: on"
 check "doctor: LEDGER.md within share" has "$out" "of 4500 characters"
 check "doctor: no OVER for a fresh ledger" lacks "$out" "OVER"
-check "doctor: INBOX empty" has "$out" "INBOX.md: empty"
+check "doctor: no INBOX line" lacks "$out" "INBOX"
 check "doctor: children.tsv present" has "$out" "children.tsv: present"
 check "doctor: context not measured" has "$out" "context: not measured"
 after=$(ls -la "$dd" | md5sum 2>/dev/null || ls -la "$dd" | md5)
 check "doctor writes nothing" [ "$before" = "$after" ]
 rm "$dd/purity-guard" "$dd/children.tsv"
-printf '\n## Captured at compaction x\n\n- a fact\n' >>"$dd/INBOX.md"
 head -c 5000 /dev/zero | tr '\0' x >>"$dd/LEDGER.md"
 printf '999\t9\t2030-01-01T00:00:00Z\n' >"$dd/CONTEXT.not-a-lead"
 touch -t 203001010000 "$dd/CONTEXT.not-a-lead"
@@ -372,7 +347,6 @@ printf '230000\t23\t2026-11-17T10:00:00Z\n' >"$dd/CONTEXT.$lead"
 out=$(L doctor doc)
 check "doctor: guard off without marker" has "$out" "guard: off"
 check "doctor: LEDGER.md over share" has "$out" "OVER its share"
-check "doctor: INBOX has captures" has "$out" "INBOX.md: has captures"
 check "doctor: children.tsv missing" has "$out" "children.tsv: missing"
 check "doctor: newest CONTEXT reading" has "$out" "230000 tokens (23% of window)"
 check "doctor: CONTEXT age" has "$out" "0m ago"
@@ -398,7 +372,7 @@ check "doctor: missing jq says hooks no-op" has "$out" "jq: missing. Every hook 
 check "doctor: missing gh reported" has "$out" "gh: missing"
 check "doctor: missing deps do not fail the command" bash -c 'PATH="$1" PROJECT_LEDGER_ROOT="$2" bash "$3" doctor doc >/dev/null 2>&1' _ "$nobin" "$PROJECT_LEDGER_ROOT" "$cli"
 printf '#!/bin/sh\nexit 0\n' >"$nobin/jq"; printf '#!/bin/sh\nexit 1\n' >"$nobin/gh"; chmod +x "$nobin/jq" "$nobin/gh"
-out=$(env -u COMPACT_HANDOFF_GATE_AUTO -u COMPACT_HANDOFF_GATE_MANUAL PATH="$nobin" bash "$cli" doctor doc 2>&1)
+out=$(PATH="$nobin" bash "$cli" doctor doc 2>&1)
 check "doctor: jq stub ok" has "$out" "jq: ok"
 check "doctor: gh unauthenticated" has "$out" "gh: not authenticated"
 printf '#!/bin/sh\nexit 0\n' >"$nobin/gh"
@@ -406,8 +380,7 @@ check "doctor: gh authenticated" has "$(PATH="$nobin" bash "$cli" doctor doc 2>&
 check "doctor: desktop unknown without notes folder" has "$out" "desktop app: unknown"
 mkdir -p "$HOME/Library/Application Support/Claude/side-session-notes"
 check "doctor: desktop ok with notes folder" has "$(L doctor doc)" "desktop app: ok"
-check "doctor: gate unset is reported" has "$out" "handoff gate: unknown (not visible in this shell: auto=unset, manual=unset)"
-check "doctor: gate set is ok" has "$(COMPACT_HANDOFF_GATE_AUTO=1 COMPACT_HANDOFF_GATE_MANUAL=1 L doctor doc)" "handoff gate: ok"
+check "doctor: no handoff gate line" lacks "$out" "handoff"
 check "doctor: statusline mod ok with fresh CONTEXT" has "$(L doctor doc)" "statusline mod: ok"
 rm -f "$PROJECT_LEDGER_ROOT"/*/CONTEXT.*
 check "doctor: statusline mod unknown without CONTEXT" has "$(L doctor doc)" "statusline mod: unknown"

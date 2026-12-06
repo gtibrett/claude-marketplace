@@ -72,7 +72,7 @@ expect deny "lead: git commit in a subshell" "$lead" Bash "$(sh_ '(git commit -m
 expect allow "lead: Edit in the ledger root" "$lead" Edit "$(edit "$PROJECT_LEDGER_ROOT/demo-proj/LEDGER.md")"
 expect allow "lead: Write in .claude/plans/" "$lead" Write "$(edit "$HOME/.claude/plans/plan.md")"
 expect allow "lead: Write in repo .claude/plans/" "$lead" Write "$(edit ".claude/plans/p.md")"
-expect allow "lead: Write in .claude/handoffs/" "$lead" Write "$(edit "$tmp/repo/.claude/handoffs/LATEST.md")"
+expect deny "lead: Write in .claude/handoffs/" "$lead" Write "$(edit "$tmp/repo/.claude/handoffs/LATEST.md")"
 expect allow "lead: Write in its scratchpad" "$lead" Write "$(edit "$scratch/page.html")"
 expect allow "lead: Write in its scratchpad via /tmp" "$lead" Write "$(edit "${scratch#/private}/page.html")"
 expect allow "lead: Write in the memory directory" "$lead" Write "$(edit "$memory/fact.md")"

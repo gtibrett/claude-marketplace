@@ -1,27 +1,11 @@
 #!/usr/bin/env bash
 # Shared helpers for the project hooks. Sourced, not executed.
 
-# Where utilities' compact-with-handoff writes LATEST.md for this checkout.
-handoff_dir() {
-  local cwd="$1" root
-  root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null) || root="$cwd"
-  printf '%s/.claude/handoffs' "$root"
-}
-
 # GNU first: on Linux `stat -f` succeeds with filesystem info, not an mtime.
 file_mtime() {
   local m
   m=$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null) || return 1
   [[ "$m" =~ ^[0-9]+$ ]] && printf '%s' "$m"
-}
-
-# True when the file exists and was written within COMPACT_HANDOFF_MAX_AGE_MIN minutes.
-is_fresh() {
-  local file="$1" max_age_min="${COMPACT_HANDOFF_MAX_AGE_MIN:-10}" mtime now
-  [ -f "$file" ] || return 1
-  mtime=$(file_mtime "$file") || return 1
-  now=$(date +%s)
-  [ $((now - mtime)) -le $((max_age_min * 60)) ]
 }
 
 # mkdir is atomic; a lock older than 30s belongs to a killed writer (SIGKILL skips the trap).

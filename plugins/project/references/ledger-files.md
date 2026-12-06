@@ -10,6 +10,5 @@ standing rules on startup, resume and compaction.
 |---|---|
 | `LEDGER.md` | Living state, rewritten in place, under ~150 lines: goal, scope, status by workstream, session roster, open questions, glossary, links |
 | `DECISIONS.md` | Append-only, one line each: `- **D<n>** · date · decision Why: reason [Supersedes D<m>.]`. Add lines only with `ledger.sh decide`, which takes a lock so two leads never reuse a number |
-| `INBOX.md` | Captures from compactions. Reconcile it with `/project:sync`, then empty it |
 | `leads` | Joined sessions: CLI session id, desktop id, role, name. Several leads may share one ledger |
 | `children.tsv` | Child sessions: session, repo, ticket, branch, PR, model, state. A listed session cannot join as a lead without `--force` |

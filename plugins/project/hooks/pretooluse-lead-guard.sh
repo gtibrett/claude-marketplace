@@ -8,7 +8,7 @@ set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$here/ledger.sh"
 
-DELEGATE_MSG="This session is a project lead, and leads coordinate rather than build. Delegate this to a child session (start_session with a brief) and let the child edit, commit and open the PR. Writes stay allowed in the ledger root, .claude/plans/, .claude/handoffs/, the session scratchpad and the memory directory. \`ledger.sh leave\` turns this guard off."
+DELEGATE_MSG="This session is a project lead, and leads coordinate rather than build. Delegate this to a child session (start_session with a brief) and let the child edit, commit and open the PR. Writes stay allowed in the ledger root, .claude/plans/, the session scratchpad and the memory directory. \`ledger.sh leave\` turns this guard off."
 
 RUNNER_MSG="This session is a project lead, and a lead's own calls are limited to ledger.sh, starting sessions and agents, messaging, asking the user, the task list, and reads inside the ledger root and .claude/plans/. Send this to \`lead-runner\` (Agent with subagent_type lead-runner and the question) and act on its answer; build work goes to a child session. \`ledger.sh leave\` turns this guard off."
 
@@ -60,7 +60,7 @@ write_allowed() { # <normalized path> <session_id>
   root=$(canon "$(normalize_path "$(ledger_root)" /)")
   projects=$(canon "$(normalize_path "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/projects" /)")
   under "$p" "$root" && return 0
-  [[ "$p" == */.claude/plans/* || "$p" == */.claude/handoffs/* ]] && return 0
+  [[ "$p" == */.claude/plans/* ]] && return 0
   under "$p" "$projects" && [[ "${p#"$projects"/}" =~ ^[^/]+/memory/ ]] && return 0
   [[ "$p" =~ ^/tmp/claude-[0-9]+/[^/]+/$sid/scratchpad/ ]] && return 0
   return 1
@@ -173,7 +173,7 @@ bash_is_ledger() {
   _seg_end
 }
 
-# Reads follow the write allowances: ledger root, plans, handoffs, scratchpad, memory.
+# Reads follow the write allowances: ledger root, plans, scratchpad, memory.
 read_allowed() { write_allowed "$@"; }
 
 # Child reports land in the shared notes folder of the lead's desktop session (column 2 of leads).
