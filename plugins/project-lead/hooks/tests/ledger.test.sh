@@ -55,6 +55,11 @@ check "with no lead left, the log takes records from anyone" [ ! -f "$ddir/write
 check "leave unbinds the lead from the decision log" bash -c "! grep -qx '$lead' '$ddir/sessions'"
 L own demo lead >/dev/null
 check "an observer may not record" bash -c "! CLAUDE_CODE_SESSION_ID=dddd bash '$cli' decisions record demo --by Robin 'X.' 'Observers read only.' 2>/dev/null"
+obs_start=$(jq -n '{session_id: "dddd", source: "compact"}' | bash "$hooks/sessionstart-ledger.sh")
+check "an observer's start is not told it is a lead" lacks "$obs_start" "You are a lead session"
+check "an observer's start names its role" has "$obs_start" 'as `observer`, not as its lead'
+check "an observer's precompact says nothing" [ -z "$(jq -n '{session_id: "dddd"}' | bash "$hooks/precompact-ledger.sh")" ]
+check "a lead's start still says lead" has "$(jq -n --arg s "$lead" '{session_id: $s, source: "compact"}' | bash "$hooks/sessionstart-ledger.sh")" "You are a lead session"
 CLAUDE_CODE_SESSION_ID=dddd bash "$cli" leave >/dev/null
 
 # Sub-leads: own --parent records the parent lead in the fifth column.

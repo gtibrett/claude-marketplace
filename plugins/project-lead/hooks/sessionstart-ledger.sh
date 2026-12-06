@@ -19,7 +19,7 @@ fi
 session_id=$(jq -r '.session_id // empty' <<<"$input" 2>/dev/null) || exit 0
 
 if slug=$(ledger_slug_for_session "$session_id"); then
-  context=$(ledger_context "$slug") || exit 0
+  context=$(ledger_context "$slug" "$session_id") || exit 0
 elif slug=$(ledger_slug_for_child "${CLAUDE_CODE_HOST_SESSION_ID:-}"); then
   context=$(ledger_child_context "$slug") || exit 0
 else

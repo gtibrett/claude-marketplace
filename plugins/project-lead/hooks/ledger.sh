@@ -246,8 +246,8 @@ ledger_share() { printf '%s' "$(( $(ledger_inject_max) * ${PROJECT_LEDGER_SHARE_
 ledger_memory_share() { printf '%s' "$(( $(ledger_inject_max) * ${PROJECT_LEDGER_MEMORY_PCT:-25} / 100 ))"; }
 
 # additionalContext for SessionStart(compact). Capped; the files themselves stay authoritative.
-ledger_context() {
-  local slug="$1" dir max share ledger head body cut memory mshare f
+ledger_context() { # <slug> [session id]: a session bound in another role than lead is told so
+  local slug="$1" sid="${2:-}" dir max share ledger head body cut memory mshare f role
   ledger_valid_slug "$slug" || return 1
   dir="$(ledger_root)/$slug"
   max=$(ledger_inject_max); share=$(ledger_share); mshare=$(ledger_memory_share)
@@ -268,6 +268,10 @@ $(ledger_memory_body "$dir/memory/$f.md")"
 [… memory is over its $mshare-character share; Read $dir/MEMORY.md and the files it lists.]"
   fi
   head="You are a lead session for the project ledger \`$slug\` at \`$dir\`. It is the project's memory and the source of truth for requirements, gotchas and state; trust it over your own summary. Its settled decisions are the decision log \`$slug\` (the decisions plugin injects the newest at every start): record a new one the turn it is settled with /decisions:record, and check \`decisions.sh list $slug\` before answering about one."
+  role=$( [ -n "$sid" ] && awk -F'\t' -v s="$sid" '$1 == s { print $3; exit }' "$dir/leads" 2>/dev/null)
+  if [ -n "$role" ] && [ "$role" != lead ]; then
+    head="This session is bound to the project ledger \`$slug\` at \`$dir\` as \`$role\`, not as its lead. Read it as the project's memory and the source of truth for requirements, gotchas and state, and trust it over your own summary. Only its leads record decisions or write the ledger: send anything new to a lead."
+  fi
   # A failed move leaves the 2.x decisions where they were: the log is not the whole record until the user reconciles.
   [ -z "$migrate" ] || head="$head
 
