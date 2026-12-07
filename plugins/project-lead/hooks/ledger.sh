@@ -459,7 +459,7 @@ ledger_doctor() {
 
 # --- publishing ---
 
-LEDGER_PUBLISH_USAGE='usage: ledger.sh publish <slug> [--pending|--stale|--mark D<n>...|--mark-superseded D<n>...|--url|--set-url <url>|--enable|--enabled]  (no flag renders PUBLISHED.md)'
+LEDGER_PUBLISH_USAGE='usage: ledger.sh publish <slug> [--pending|--stale|--mark D<n>...|--mark-superseded D<n>...|--mark-ratified D<n>...|--url|--set-url <url>|--enable|--enabled]  (no flag renders PUBLISHED.md)'
 
 # True once the user agreed to publish this ledger (init or backfill ran --enable), or it already has a page.
 ledger_publish_enabled() { [ -f "$1/publish-enabled" ] || [ -s "$1/publish" ]; }
@@ -544,13 +544,15 @@ ledger_refresh_publishing() {
     mv "$tmp" "$dir/STATUS.md" || rm -f "$tmp"
 }
 
-# Published rows that are now superseded and whose Notion status has not been updated yet.
+# Published rows whose status changed after they were published, superseded or ratified, and whose
+# published status has not been updated yet.
 ledger_stale() {
   local dir="$1"
   ledger_decision_fields "$dir/DECISIONS.md" |
     awk -F'\t' -v pub="$dir/published" '
       BEGIN { while ((getline l < pub) > 0) done[l] = 1 }
-      $8 ~ /^Superseded/ && ($1 in done) && !(($1 " superseded") in done)'
+      !($1 in done) || (($1 " superseded") in done) { next }
+      $8 ~ /^Superseded/ || ($8 == "Ratified" && !(($1 " ratified") in done))'
 }
 
 # A markdown table cell: no pipes or newlines.
@@ -660,8 +662,12 @@ ledger_publish() {
       if [[ "${2:-}" != https://* ]] || ledger_has_ctl "$2"; then echo "--set-url takes one https URL" >&2; return 2; fi
       ledger_require_lead "$dir" || return $?
       printf '%s\n' "$2" >"$dir/publish"; echo "$2" ;;
-    --mark|--mark-superseded)
-      local suffix=""; [ "$1" = "--mark-superseded" ] && suffix=" superseded"
+    --mark|--mark-superseded|--mark-ratified)
+      local suffix="" ratified=""
+      [ "$1" = "--mark-superseded" ] && suffix=" superseded"
+      [ "$1" = "--mark-ratified" ] && suffix=" ratified"
+      # A row published already ratified needs no later Ratified update.
+      [ "$1" = "--mark" ] && ratified=" $(ledger_decision_fields "$dir/DECISIONS.md" | awk -F'\t' '$8 == "Ratified" { printf "%s ", $1 }')"
       shift; [ $# -gt 0 ] || { echo "--mark takes D-numbers" >&2; return 2; }
       for id in "$@"; do
         [[ "$id" =~ ^D[0-9]+$ ]] && ledger_has_decision "$dir/DECISIONS.md" "$id" || { echo "$id is not in $dir/DECISIONS.md" >&2; return 2; }
@@ -670,6 +676,9 @@ ledger_publish() {
       ledger_lock "$dir/.published.lock" || return 1
       for id in "$@"; do
         grep -qxF "$id$suffix" "$dir/published" 2>/dev/null || echo "$id$suffix" >>"$dir/published" || { ledger_unlock "$dir/.published.lock"; echo "could not write $dir/published" >&2; return 1; }
+        if [[ "$ratified" == *" $id "* ]] && ! grep -qxF "$id ratified" "$dir/published" 2>/dev/null; then
+          echo "$id ratified" >>"$dir/published" || { ledger_unlock "$dir/.published.lock"; echo "could not write $dir/published" >&2; return 1; }
+        fi
       done
       ledger_unlock "$dir/.published.lock"
       ledger_refresh_publishing "$dir" "$slug" 2>/dev/null
