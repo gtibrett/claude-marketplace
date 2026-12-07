@@ -94,7 +94,9 @@ is_trusted_ledger() {
 # substitutions and heredocs fail, since their inner commands cannot be checked lexically.
 bash_is_ledger() {
   # Bash drops a backslash-newline before it lexes, so `"$\<newline>(cmd)"` is a substitution.
-  local c="${1//$'\\\n'/}" i j fd ch nx q="" word="" have=0 redir=0 n
+  # A quoted variable as the pattern, because bash 3.2 mishandles $'...' inside ${//}.
+  local bsnl=$'\\\n'
+  local c="${1//"$bsnl"/}" i j fd ch nx q="" word="" have=0 redir=0 n
   local delim='^[[:space:];|&()]?$'
   n=${#c}
   local -a w=()
@@ -252,9 +254,10 @@ segment_forbidden() {
 }
 
 bash_forbidden() {
-  local seg cmd="$1"
+  local seg cmd="$1" bsnl=$'\\\n'
   # Bash drops a backslash-newline before it splits words, so `gi\<newline>t push` runs git push.
-  cmd="${cmd//$'\\\n'/}"
+  # A quoted variable as the pattern, because bash 3.2 mishandles $'...' inside ${//}.
+  cmd="${cmd//"$bsnl"/}"
   # Backticks are command substitution, like $( ), so their contents are segments too.
   while IFS= read -r seg; do
     seg="${seg#"${seg%%[![:space:]({]*}"}"

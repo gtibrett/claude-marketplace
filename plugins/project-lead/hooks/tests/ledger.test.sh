@@ -147,7 +147,7 @@ rej "ratify unknown" ratify demo D42 --by Alexis
 check "ratify line does not bump ids" [ "$(L decide demo --by Alexis "After ratify." "Ids skip ratify lines.")" = D10 ]
 
 L decide demo --by lead "Race ratify." "Two ratifies must not both land." >/dev/null
-rid=$(grep -oE '^- \*\*D[0-9]+\*\*' "$dec" | tail -1 | tr -d '*- ')
+rid=$(grep -oE '^- \*\*D[0-9]+\*\*' "$dec" | tail -1 | tr -d '* -')
 for i in 1 2 3 4; do L ratify demo "$rid" --by Alexis >/dev/null 2>&1 & done; wait
 check "parallel ratify lands once" [ "$(grep -c "· $rid · Accountable" "$dec")" = 1 ]
 mkdir -p "$tmp/o'dd"; ( PROJECT_LEDGER_ROOT="$tmp/o'dd" L init qq >/dev/null; PROJECT_LEDGER_ROOT="$tmp/o'dd" L join qq lead >/dev/null )
