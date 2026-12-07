@@ -4,7 +4,7 @@ description: Render a project ledger's goal, open questions, decisions table and
   PUBLISHED.md next to the ledger, for teams that keep docs in git. Used by project-lead when
   publishTarget is disk; run it with the ledger slug.
 argument-hint: "<slug>"
-allowed-tools: Read, Bash(bash *ledger.sh*)
+allowed-tools: Read
 ---
 
 # Publish a ledger to disk

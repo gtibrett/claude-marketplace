@@ -4,7 +4,7 @@ description: Start a new project ledger in ~/.claude/ledgers/SLUG/ and make this
   lead. Typed by the user as /project-lead:init SLUG TITLE.
 disable-model-invocation: true
 argument-hint: "<slug> <title>"
-allowed-tools: Read, Write, Edit, Glob, Grep, Bash(bash *ledger.sh*), mcp__ccd_directory__request_directory, mcp__ccd_view__show_pane, mcp__ccd_session_mgmt__list_sessions, Agent
+allowed-tools: Read, Write, Edit, Glob, Grep, mcp__ccd_directory__request_directory, mcp__ccd_view__show_pane, mcp__ccd_session_mgmt__list_sessions, Agent
 ---
 
 # Project lead: init

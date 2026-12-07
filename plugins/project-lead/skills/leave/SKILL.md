@@ -4,7 +4,7 @@ description: Remove this session from its project ledger, as a lead or as a chil
   child from its parent in the sidebar. Leaving as the last lead turns the lead-purity guard off.
   Typed by the user as /project-lead:leave.
 disable-model-invocation: true
-allowed-tools: Bash(bash *ledger.sh*), mcp__ccd_session_mgmt__detach_session
+allowed-tools: mcp__ccd_session_mgmt__detach_session
 ---
 
 # Project lead: leave

@@ -3,7 +3,7 @@ name: ledger
 description: Open or close this session's project ledger beside the chat. Typed by the user as
   /project-lead:ledger.
 disable-model-invocation: true
-allowed-tools: Bash(bash *ledger.sh*), mcp__ccd_directory__request_directory, mcp__ccd_view__show_pane
+allowed-tools: mcp__ccd_directory__request_directory, mcp__ccd_view__show_pane
 ---
 
 # Project lead: ledger

@@ -4,7 +4,7 @@ description: Start a child session for a project ledger with the brief template 
   ledger, and record it in children.tsv. Use when the user or a lead hands a piece of the project
   to a new child session.
 argument-hint: "<slug> <what the child builds>"
-allowed-tools: Read, Glob, Bash(bash *ledger.sh*), mcp__ccd_session__start_session
+allowed-tools: Read, Glob, mcp__ccd_session__start_session
 ---
 
 # Project lead: delegate

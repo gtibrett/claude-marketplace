@@ -1,5 +1,5 @@
 {
-  "description": "project-lead: summary instructions before compaction and the ledger re-injected after it for bound lead sessions; edits, commits and PR creation denied to leads whose ledger has the purity-guard marker, and a bound lead's own lookups sent to lead-runner; a bound lead's started child sessions recorded in children.tsv; a Notion push dispatched to a Haiku agent after a product or architecture decision when publishTarget is notion; plugin options written to ~/.claude/ledgers/config; a ledger pane mod beside the chat and a statusline mod that shows a bound lead's context and a Compact button at leadCompactTokens",
+  "description": "project-lead: summary instructions before compaction and the ledger re-injected after it for bound lead sessions; edits, commits and PR creation denied to leads whose ledger has the purity-guard marker, and a bound lead's own lookups sent to lead-runner; a bound lead's started child sessions recorded in children.tsv; a Notion push dispatched to a Haiku agent after a product or architecture decision when publishTarget is notion; plugin options written to ~/.claude/ledgers/config; a ledger pane mod beside the chat and a statusline mod that shows a bound lead's context and a Compact button at leadCompactTokens; and the plugin's own ledger CLI approved without a prompt when it is called by its installed path with no other shell syntax",
   "hooks": {
     "PreCompact": [
       {
@@ -45,6 +45,15 @@
           {
             "type": "command",
             "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/pretooluse-lead-guard.sh\""
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PLUGIN_ROOT}/hooks/pretooluse-approve-cli.sh\""
           }
         ]
       }

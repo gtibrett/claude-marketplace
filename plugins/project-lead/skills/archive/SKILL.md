@@ -4,7 +4,7 @@ description: Archive a lead's finished child sessions in one pass - every owned 
   closed, not running, not waiting on the user, no stacked PR depending on it. Lead only. Use
   when the user asks a lead to clean up finished children.
 argument-hint: "[--dry-run]"
-allowed-tools: Read, Bash(bash *ledger.sh*), mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__archive_session, mcp__ccd_pr__get_status, Agent
+allowed-tools: Read, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__archive_session, mcp__ccd_pr__get_status, Agent
 ---
 
 # Project lead: archive
