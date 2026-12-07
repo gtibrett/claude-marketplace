@@ -4,7 +4,7 @@ import type { On } from 'claude-code'
 const SID = 'sid-1'
 const ROOT = '/ledgers'
 
-function stage(on: On, files: Record<string, string>, opts: { failList?: () => boolean } = {}) {
+function stage(on: On, files: Record<string, string>, opts: { failList?: () => boolean; failRead?: (path: string) => boolean } = {}) {
   const clock = mock.clock(on)
   const opened: string[] = []
   const count = { reads: 0 }
@@ -21,6 +21,7 @@ function stage(on: On, files: Record<string, string>, opts: { failList?: () => b
   on('fs.read', ($, e) => {
     count.reads += 1
     paths.push(e.path)
+    if (opts.failRead?.(e.path)) return { deny: 'EIO' } as never
 
     return (Object.hasOwn(files, e.path) ? { value: files[e.path] } : { deny: 'ENOENT' }) as never
   })
@@ -71,6 +72,22 @@ describe('ledger pane refresh', () => {
     await $.session.start({ cwd: '/work' } as never)
     expect(s.paths).toContain(`${ROOT}/demo/publish`)
     expect(s.paths).not.toContain(`${ROOT}/demo/published`)
+  })
+
+  test('a failed read of a file that exists is retried, not cached as empty', async ($, on) => {
+    let failDecisions = true
+    const files: Record<string, string> = {
+      [`${ROOT}/demo/leads`]: `${SID}\t\tlead\tdemo\n`,
+      [`${ROOT}/demo/LEDGER.md`]: '# Ledger',
+      [`${ROOT}/demo/DECISIONS.md`]: '- **D1** · 2026-11-16 · a. Why: x. Accountable: Alexis.\n',
+    }
+    const s = stage(on, files, { failRead: path => failDecisions && path.endsWith('/DECISIONS.md') })
+    on('turn.complete', () => ({ text: '' }) as never)
+    await $.session.start({ cwd: '/work' } as never)
+    const before = s.count.reads
+    failDecisions = false
+    await $.turn.complete(TURN)
+    expect(s.count.reads).toBeGreaterThan(before)
   })
 
   test('a read error is retried at the next event', async ($, on) => {

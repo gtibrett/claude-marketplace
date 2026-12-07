@@ -94,7 +94,10 @@ export async function refresh($: Engine): Promise<void> {
     const mtimeMs = Math.max(0, ...stats.map(s => s?.mtimeMs ?? 0))
     const current = await read($, view)
     if (!current || current.slug !== slug || current.mtimeMs !== mtimeMs) {
-      const text = (f: string, fallback = '') => $.fs.read(`${dir}/${f}`).catch(() => fallback)
+      // A missing file reads as its fallback. A file that exists but fails to read throws, so the
+      // outer catch keeps the previous view and the next event retries instead of caching a gap.
+      const text = (f: string, fallback = '') =>
+        stats[FILES.indexOf(f)] ? $.fs.read(`${dir}/${f}`) : Promise.resolve(fallback)
       const decisionsText = await text('DECISIONS.md')
       const next: LedgerView = {
         slug,
