@@ -41,6 +41,10 @@ L leave >/dev/null
 check "leave of last lead removes marker" [ ! -f "$g" ]
 L join demo lead >/dev/null
 check "observer decide refused" bash -c "! CLAUDE_CODE_SESSION_ID=dddd bash '$cli' decide demo --by Alexis 'X.' 'Observers read only.' 2>/dev/null"
+check "an observer's compaction start is not told it is a lead" lacks "$(jq -n '{session_id: "dddd", source: "compact"}' | bash "$hooks/sessionstart-ledger.sh")" "You are a lead session"
+check "an observer's precompact says nothing" [ -z "$(jq -n '{session_id: "dddd"}' | bash "$hooks/precompact-ledger.sh")" ]
+check "a lead's compaction start still says lead" has "$(jq -n --arg s "$lead" '{session_id: $s, source: "compact"}' | bash "$hooks/sessionstart-ledger.sh")" "You are a lead session"
+check "a lead's precompact steers the summary" [ -n "$(jq -n --arg s "$lead" '{session_id: $s}' | bash "$hooks/precompact-ledger.sh")" ]
 jq -n '{session_id: "dddd", cwd: "/", tool_input: {}, tool_response: "Started session \"O\" (session_id: local_00000000-0000-0000-0000-00000000000f)."}' | bash "$hooks/posttooluse-roster.sh"
 check "observer roster hook writes nothing" bash -c "! grep -q 00000000000f '$PROJECT_LEDGER_ROOT/demo/children.tsv'"
 CLAUDE_CODE_SESSION_ID=dddd bash "$cli" leave >/dev/null
