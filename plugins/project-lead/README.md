@@ -142,9 +142,13 @@ leaves), two `PreToolUse` checks apply:
 
 `lead-runner` (Haiku, no file-edit tools) does the lookups the guard denies a lead (grep, git,
 `gh`, Linear, Notion) and returns a short answer. It makes a connector write (a comment, status or
-label change) only when the lead asks for that exact write. This keeps the lead's context small. The guard does
-not catch writes through other Bash routes (`bash -c`, `make`, scripts) or symlinks out of the
-allowed directories, and without `jq` it allows everything. `ledger.sh leave`, or deleting
+label change) only when the lead asks for that exact write. This keeps the lead's context small.
+
+The guard is a guard rail, not a sandbox: it reads commands lexically. It does not catch writes
+through other Bash routes (`bash -c`, `eval`, `make`, scripts) or symlinks out of the allowed
+directories, nor a commit, push or PR started through a wrapper or alias (`nice`, `xargs`,
+`/usr/bin/env`, `git -c alias.…`) or an API call such as `gh api …/pulls`. Without `jq` it
+allows everything. `ledger.sh leave`, or deleting
 `purity-guard`, turns it off.
 
 ## Compaction
