@@ -8,6 +8,10 @@ argument-hint: "<init|push|backfill> <slug>"
 
 # Publish a ledger to Notion
 
+This is the Notion adapter for publishing. Other targets follow the same contract in their own
+`publish-ledger-to-<target>` skill (init, push, backfill; `ledger.sh publish` for pending,
+stale, marks and `--enabled`); see the README's Publishing section.
+
 Invoking this skill is the approval for the mode in `$ARGUMENTS`. The CLI is
 `bash "${CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh"`.
 

@@ -23,11 +23,13 @@ can still depend on its branch.
 1. `list_sessions` with `linked: true` for the children, and `get_session` where state is unclear.
 2. Each child's PRs: its bound PR (the `pr` column of `children.tsv`, usually empty), every PR
    named in its `LEDGER.md` row, and every PR on its `branch` column. Some own several, some none.
-3. One request to `lead-runner` (`gh` is a lookup the guard denies the lead), per child with a
-   repo and branch: `gh pr list --repo <repo> --head <branch> --state all`, plus `gh pr view` for
-   each named PR, returning number, state and base. For each archive candidate, also
-   `gh pr list --repo <repo> --base <branch> --state open`: any hit is a stacked dependent.
-4. **Archive** a child only when all hold: every owned PR is `MERGED` or `CLOSED`; it is not
+3. One request to `lead-runner` (code-host lookups are calls the guard denies the lead), per
+   child with a repo and branch: every PR (or merge request) whose head is that branch, in any
+   state, plus each named PR, returning number, state and base. For each archive candidate, also
+   the open PRs whose base is that branch: any hit is a stacked dependent. `lead-runner` uses
+   whatever reaches the repo's code host, for example `gh pr list --repo <repo> --head <branch>
+   --state all` on GitHub or `glab mr list --source-branch <branch>` on GitLab.
+4. **Archive** a child only when all hold: every owned PR is merged or closed; it is not
    running; it is not waiting on the user; and no open PR is based on its branch. A child that
    owns no PR is archived only when it has no branch to look up (nothing could be open) and its
    row says done; with a branch but no PR found, skip it as unknown.

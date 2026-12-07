@@ -195,6 +195,10 @@ tsv="$PROJECT_LEDGER_ROOT/demo/children.tsv"
 roster "$lead" "$tmp/repo-a" '{"title":"ABC-42 fix the thing","model":"sonnet","branch_name":"fix-thing"}' \
   'Started session "ABC-42 fix the thing" (session_id: local_11111111-aaaa-bbbb-cccc-000000000001, name: fix). It runs on its own.'
 check "roster row from start_session" grep -q $'^local_11111111-aaaa-bbbb-cccc-000000000001\tacme/app\tABC-42\tfix-thing\t\tsonnet\trunning$' "$tsv"
+git -C "$tmp" init -q repo-b && git -C "$tmp/repo-b" remote add origin https://gitlab.example.com/team/sub/app.git
+roster "$lead" "$tmp/repo-b" '{"title":"Other host"}' 'Started session "Other host" (session_id: local_11111111-aaaa-bbbb-cccc-0000000000b1).'
+check "roster keeps the host for other code hosts" grep -q $'^local_11111111-aaaa-bbbb-cccc-0000000000b1\tgitlab.example.com/team/sub/app\t' "$tsv"
+sed -i.bak '/0000000000b1/d' "$tsv" && rm -f "$tsv.bak"
 roster "$lead" "$tmp/repo-a" '{"proposal_id":"task_1","repository":"acme/infra"}' \
   'Started session "Infra tweak" (session_id: local_11111111-aaaa-bbbb-cccc-000000000002). It runs on its own.'
 check "roster takes repository input and response title" grep -q $'^local_11111111-aaaa-bbbb-cccc-000000000002\tacme/infra\t' "$tsv"
@@ -237,6 +241,14 @@ printf '312000\t31\t2026-11-16T10:00:00Z\n' >"$PROJECT_LEDGER_ROOT/demo/CONTEXT.
 check "status reports lead context" has "$(L status demo 2>/dev/null)" "312000 tokens (31% of window)"
 L status demo >/dev/null 2>"$tmp/status.err"
 check "gh failure is a warning, not a crash" grep -q "gh pr list --repo acme/missing" "$tmp/status.err"
+L child add demo local_11111111-aaaa-bbbb-cccc-000000000005 gitlab.example.com/team/app - feature-x >/dev/null
+: >"$GH_LOG"; st=$(L status demo 2>/dev/null)
+check "other code host is not sent to gh" bash -c '! grep -q gitlab "$1"' _ "$GH_LOG"
+check "other code host listed as not checked" has "$st" "gitlab.example.com/team/app: PR state is not read"
+nogh=$(mktemp -d); for c in bash awk sed grep sort cut tr cat wc date mktemp rm mv head tail jq find dirname basename mkdir rmdir ls touch ln stat uniq sleep; do p=$(command -v "$c") && ln -s "$p" "$nogh/$c"; done
+st=$(PATH="$nogh" L status demo 2>/dev/null)
+check "status without gh still writes STATUS.md" has "$st" "acme/app: PR state needs \`gh\`"
+rm -rf "$nogh"
 
 # --- publishing ---
 L init pub "Pub" >/dev/null; L leave >/dev/null; L join pub lead "pub lead" >/dev/null
@@ -442,6 +454,9 @@ check "decide hook fires for process kind" has "$(dh 'ledger.sh decide auto --by
 check "decide hook fires for untyped" has "$(dh 'ledger.sh decide auto --by Sam "x" "y"' D2)" ledger-publisher
 check "decide hook silent on a rejected decide" [ -z "$(dh 'ledger.sh decide auto --by Sam --kind product "x" "y"' 'the why is empty')" ]
 check "decide hook fires for supersedes" has "$(dh 'ledger.sh decide auto --by Sam --supersedes D1 "x" "y"' D3)" ledger-publisher
+printf 'publishTarget=confluence\nledgerPublishParent=https://wiki.example.com/x\n' >"$PROJECT_LEDGER_ROOT/config"
+check "decide hook fires for any non-disk target" has "$(dh 'ledger.sh decide auto --by Sam --kind product "x" "y"' D2)" "publishTarget is confluence"
+printf 'publishTarget=notion\nledgerPublishParent=https://www.notion.so/Parent-0123456789abcdef0123456789abcdef\n' >"$PROJECT_LEDGER_ROOT/config"
 printf 'publishTarget=disk\n' >"$PROJECT_LEDGER_ROOT/config"
 check "decide hook silent for disk" [ -z "$(dh 'ledger.sh decide auto --by Sam --kind product "x" "y"' D2)" ]
 printf 'publishTarget=notion\n' >"$PROJECT_LEDGER_ROOT/config"

@@ -314,16 +314,27 @@ ledger_child_upsert() {
   ledger_unlock "$dir/.children.lock"
 }
 
-# Writes STATUS.md from children.tsv and one `gh pr list` per repository. Generated, never edited.
+# Writes STATUS.md from children.tsv and, for GitHub repositories when `gh` is installed, one
+# `gh pr list` per repository. Other code hosts get empty PR columns and a note. Generated, never edited.
 ledger_status() {
-  local slug="$1" dir tsv out tmp repos r i=0 now warn="" share len ctx
+  local slug="$1" dir tsv out tmp repos r i=0 now warn="" note="" share len ctx have_gh=
   dir="$(ledger_root)/$slug"; tsv="$dir/children.tsv"; out="$dir/STATUS.md"
   [ -d "$dir" ] || { echo "no ledger named $slug under $(ledger_root)" >&2; return 1; }
   tmp=$(mktemp -d) || return 1
   : >"$tmp/index"
   now=$(date '+%F %H:%M')
   repos=$(awk -F'\t' '!/^#/ && $2 != "" && $2 != "-" { print $2 }' "$tsv" 2>/dev/null | sort -u)
+  command -v gh >/dev/null 2>&1 && have_gh=1
   for r in $repos; do
+    # owner/name is a GitHub repository; host/path is another code host the CLI cannot read.
+    if [[ ! "$r" =~ ^[^/]+/[^/]+$ ]]; then
+      note="$note- $r: PR state is not read for this code host; ask \`lead-runner\` to check it."$'\n'
+      continue
+    fi
+    if [ -z "$have_gh" ]; then
+      note="$note- $r: PR state needs \`gh\`, which is not installed."$'\n'
+      continue
+    fi
     i=$((i + 1))
     printf '%s\t%s\n' "$r" "$i" >>"$tmp/index"
     if ! gh pr list --repo "$r" --state all --limit 200 \
@@ -382,6 +393,7 @@ ledger_status() {
     printf "\n## Merged: archive on the user's yes\n\n%s\n" "${merged:-_none_$'\n'}"
     printf '## Unratified decisions\n\n%s\n' "${unrat:-_none_}"
     [ -n "$unpub" ] && printf '\n## Publishing\n\n%s\n' "$unpub"
+    [ -n "$note" ] && printf '\n## Not checked\n\n%s' "$note"
     [ -n "$warn" ] && printf '\n## Warnings\n\n%s' "$warn"
   } >"$out"
   rm -rf "$tmp"
@@ -399,11 +411,11 @@ ledger_doctor_deps() {
     echo "  jq: missing. Every hook silently does nothing without it (no guard, no re-injection). Fix: brew install jq"
   fi
   if ! command -v gh >/dev/null 2>&1; then
-    echo "  gh: missing. status needs it for PR state. Fix: brew install gh, then gh auth login"
+    echo "  gh: missing (optional). status reads GitHub PR state with it; without it the PR columns stay empty. Fix, for GitHub repositories: brew install gh, then gh auth login"
   elif gh auth status >/dev/null 2>&1; then
     echo "  gh: ok (authenticated)"
   else
-    echo "  gh: not authenticated. Fix: gh auth login"
+    echo "  gh: not authenticated (optional, GitHub only). Fix: gh auth login"
   fi
   if [ -d "$HOME/Library/Application Support/Claude/side-session-notes" ]; then
     echo "  desktop app: ok (shared-notes folder found)"

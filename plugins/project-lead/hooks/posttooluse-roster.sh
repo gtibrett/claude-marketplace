@@ -27,7 +27,8 @@ if [ -z "$repo" ]; then
   dir=$(field cwd)
   [ -n "$dir" ] || dir=$(jq -r '.cwd // empty' <<<"$input")
   dir="${dir/#\~/$HOME}"
-  repo=$(git -C "${dir:-.}" remote get-url origin 2>/dev/null | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
+  # owner/name for github.com (what gh expects); host/path for any other code host.
+  repo=$(git -C "${dir:-.}" remote get-url origin 2>/dev/null | sed -E 's#^[a-z+]+://##; s#^[^@/]+@##; s#:([^0-9])#/\1#; s#\.git$##; s#^github\.com/##')
 fi
 
 ledger_child_upsert "$slug" "$child" "$repo" "$ticket" "$(field branch_name)" "" "$(field model)" running >/dev/null 2>&1

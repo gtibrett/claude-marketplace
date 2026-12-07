@@ -56,6 +56,7 @@ expect deny "lead: git push inside a for loop" "$lead" Bash "$(sh_ 'for i in 1; 
 expect deny "lead: negated git push" "$lead" Bash "$(sh_ '! git push')"
 expect deny "lead: env -u git commit" "$lead" Bash "$(sh_ 'env -u X git commit -m a')"
 expect deny "lead: gh -R pr create" "$lead" Bash "$(sh_ 'gh -R owner/repo pr create --fill')"
+expect deny "lead: glab mr create" "$lead" Bash "$(sh_ 'glab -R group/repo mr create --fill')"
 expect deny "lead: MultiEdit in the repo" "$lead" MultiEdit "$(edit "$tmp/repo/a.ts")"
 expect deny "lead: quoted git commit" "$lead" Bash "$(sh_ '"git" commit -m x')"
 expect deny "lead: backslashed git push" "$lead" Bash "$(sh_ '\git push')"

@@ -218,7 +218,8 @@ notes_read_allowed() { # <raw path> <cwd> <slug> <session_id>
   under "$real" "$realbase"
 }
 
-# True when one command segment runs git commit, git push or gh pr create.
+# True when one command segment runs git commit, git push, or opens a PR with a code host's CLI
+# (gh pr create for GitHub, glab mr create for GitLab).
 segment_forbidden() {
   local -a w=()
   local word
@@ -259,6 +260,14 @@ segment_forbidden() {
         i=$((i + 1))
       done
       [ "${w[$i]:-}" = pr ] && [ "${w[$((i + 1))]:-}" = create ]
+      ;;
+    glab)
+      i=$((i + 1))
+      while [ "$i" -lt "$n" ] && [[ "${w[$i]}" == -* ]]; do
+        [[ "${w[$i]}" =~ ^(-R|--repo)$ ]] && i=$((i + 1))
+        i=$((i + 1))
+      done
+      [ "${w[$i]:-}" = mr ] && [ "${w[$((i + 1))]:-}" = create ]
       ;;
     *) return 1 ;;
   esac
