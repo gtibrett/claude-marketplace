@@ -485,7 +485,7 @@ ledger_decision_fields() {
       if (match(rest, /^(product|architecture|process) · /)) { kind = rest; sub(/ · .*/, "", kind); rest = substr(rest, RLENGTH + 1) }
       if (match(rest, / Supersedes D[0-9]+(( *, *| and | *; *)D[0-9]+)*\.? *$/)) {
         s = substr(rest, RSTART, RLENGTH); rest = substr(rest, 1, RSTART - 1)
-        while (match(s, /D[0-9]+/)) { d = substr(s, RSTART, RLENGTH); by[d] = (d in by) ? by[d] ", " id : id; s = substr(s, RSTART + RLENGTH) }
+        while (match(s, /D[0-9]+/)) { d = substr(s, RSTART, RLENGTH); if (d in by) by[d] = by[d] ", " id; else by[d] = id; s = substr(s, RSTART + RLENGTH) }
       }
       cons = ""; acct = ""
       # decide forbids "Accountable:" in free text, so Consulted and Settled in are metadata only after it.
