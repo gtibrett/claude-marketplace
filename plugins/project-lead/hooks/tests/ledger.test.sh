@@ -151,7 +151,7 @@ rid=$(grep -oE '^- \*\*D[0-9]+\*\*' "$dec" | tail -1 | tr -d '* -')
 for i in 1 2 3 4; do L ratify demo "$rid" --by Alexis >/dev/null 2>&1 & done; wait
 check "parallel ratify lands once" [ "$(grep -c "· $rid · Accountable" "$dec")" = 1 ]
 mkdir -p "$tmp/o'dd"; ( PROJECT_LEDGER_ROOT="$tmp/o'dd" L init qq >/dev/null; PROJECT_LEDGER_ROOT="$tmp/o'dd" L join qq lead >/dev/null )
-check "apostrophe in root locks and releases" bash -c "PROJECT_LEDGER_ROOT=\"$tmp/o'dd\" CLAUDE_CODE_SESSION_ID=$lead bash '$cli' decide qq --by Alexis 'Q.' 'Quotes are safe.' >/dev/null && [ ! -d \"$tmp/o'dd/qq/.decide.lock\" ]"
+check "apostrophe in root locks and releases" bash -c "PROJECT_LEDGER_ROOT=\"$tmp/o'dd\" CLAUDE_CODE_SESSION_ID=$lead bash '$cli' decide qq --by Alexis 'Q.' 'Quotes are safe.' >/dev/null && [ ! -e \"$tmp/o'dd/qq/.decide.lock\" ]"
 # --- lock contention ---
 L init race "Race" >/dev/null
 L leave >/dev/null
@@ -161,9 +161,11 @@ wait
 ids=$(cat "$tmp"/race.* | sort -u | grep -c '^D')
 check "12 parallel decides get 12 distinct ids" [ "$ids" = 12 ]
 check "race ledger has D1..D12 once each" [ "$(grep -oE '^- \*\*D[0-9]+\*\*' "$PROJECT_LEDGER_ROOT/race/DECISIONS.md" | sort -u | wc -l | tr -d ' ')" = 12 ]
-check "lock released" [ ! -d "$PROJECT_LEDGER_ROOT/race/.decide.lock" ]
-mkdir "$PROJECT_LEDGER_ROOT/race/.decide.lock"; touch -t 202001010000 "$PROJECT_LEDGER_ROOT/race/.decide.lock"
+check "lock released" [ ! -e "$PROJECT_LEDGER_ROOT/race/.decide.lock" ]
+: >"$PROJECT_LEDGER_ROOT/race/.decide.lock"; touch -t 202001010000 "$PROJECT_LEDGER_ROOT/race/.decide.lock"
 check "stale lock is broken" [ "$(L decide race --by Alexis "After stale." "Stale locks break.")" = D13 ]
+mkdir "$PROJECT_LEDGER_ROOT/race/.decide.lock"; touch -t 202001010000 "$PROJECT_LEDGER_ROOT/race/.decide.lock"
+check "a stale lock directory from an older version is broken" [ "$(L decide race --by Alexis "After old lock." "Old lock dirs break.")" = D14 ]
 L leave >/dev/null; L join demo lead >/dev/null
 
 # --- injection budget ---
