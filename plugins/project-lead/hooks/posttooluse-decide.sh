@@ -10,36 +10,48 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 input=$(cat)
 session_id=$(jq -r '.session_id // empty' <<<"$input" 2>/dev/null) || exit 0
 cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)
-# Tokenize like the shell so flags-first calls and quoted text are read as the CLI reads them.
-parsed=$(python3 -c '
-import shlex, sys
-try:
-    t = shlex.split(sys.argv[1])
-except ValueError:
-    sys.exit(1)
-i = next((n for n, w in enumerate(t) if w.endswith("ledger.sh") and n + 1 < len(t) and t[n + 1] == "decide"), None)
-if i is None:
-    sys.exit(1)
-t = t[i + 2:]
-vals = {"--by", "--kind", "--supersedes", "--from", "--consulted"}
-slug, kind, sup, n = "", "", "", 0
-while n < len(t):
-    w = t[n]
-    if w in vals and n + 1 < len(t):
-        if w == "--kind": kind = t[n + 1]
-        if w == "--supersedes": sup = t[n + 1]
-        n += 2
-        continue
-    if not w.startswith("-") and not slug: slug = w
-    n += 1
-print(slug, kind or "-", "sup" if sup else "-")
-' "$cmd" 2>/dev/null) || exit 0
-read -r slug kind sup <<<"$parsed"
+# Most Bash calls are not a decide; leave before any parsing.
+[[ "$cmd" == *ledger.sh*decide* ]] || exit 0
+
+# Split like the shell (quotes and backslashes), so flags-first calls and quoted text are read
+# the way the CLI reads them. Pure bash: hooks stay dependency-free beyond jq.
+words=() word="" have=0 q=""
+for ((i = 0; i < ${#cmd}; i++)); do
+  ch="${cmd:i:1}"
+  if [ "$q" = "'" ]; then
+    [ "$ch" = "'" ] && q="" || word+="$ch"
+  elif [ "$ch" = "\\" ] && [ "$q" != "'" ]; then
+    i=$((i + 1)); [ "${cmd:i:1}" = $'\n' ] || { word+="${cmd:i:1}"; have=1; }
+  elif [ "$q" = '"' ]; then
+    [ "$ch" = '"' ] && q="" || word+="$ch"
+  else
+    case "$ch" in
+      "'" | '"') q="$ch"; have=1 ;;
+      ' ' | $'\t' | $'\n' | ';' | '&' | '|') [ "$have" = 0 ] || words+=("$word"); word="" have=0 ;;
+      *) word+="$ch"; have=1 ;;
+    esac
+  fi
+done
+[ "$have" = 0 ] || words+=("$word")
+
+slug="" n=${#words[@]} start=-1
+for ((i = 0; i + 1 < n; i++)); do
+  [[ "${words[$i]}" == *ledger.sh && "${words[$((i + 1))]}" == decide ]] && { start=$((i + 2)); break; }
+done
+[ "$start" -ge 0 ] || exit 0
+for ((i = start; i < n; i++)); do
+  case "${words[$i]}" in
+    --by | --kind | --supersedes | --from | --consulted) i=$((i + 1)) ;;
+    -*) ;;
+    *) slug="${words[$i]}"; break ;;
+  esac
+done
 [ -n "$slug" ] || exit 0
 
-# A recorded decision prints its D-number; a rejected one prints an error.
-response=$(jq -r '[.tool_response | .. | strings] | join("\n")' <<<"$input" 2>/dev/null)
-grep -qE '(^|[^A-Za-z0-9])D[0-9]+[[:space:]]*$' <<<"$response" || exit 0
+# A recorded decision prints only its D-number on stdout. A rejected one prints an error, which
+# can itself end in a D-number ("e.g. D7"), so nothing but a bare D-number line counts.
+response=$(jq -r '.tool_response | if type == "object" then (.stdout // "") elif type == "string" then . else "" end' <<<"$input" 2>/dev/null)
+grep -qxE '[[:space:]]*D[0-9]+[[:space:]]*' <<<"$response" || exit 0
 
 ledger_valid_slug "$slug" || exit 0
 dir="$(ledger_root)/$slug"

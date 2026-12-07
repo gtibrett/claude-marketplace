@@ -426,6 +426,9 @@ check "decide hook silent for a non-lead" [ -z "$(jq -n --arg s "$child" '{sessi
 check "decide hook reads flags-first calls" has "$(dh 'bash ledger.sh decide --by Sam --kind product auto "x" "y"' D2)" ledger-publisher
 check "decide hook reads flag text inside the quotes as text" has "$(dh 'ledger.sh decide auto --by Sam --kind process "use --kind product" "y"' D2)" ledger-publisher
 check "decide hook silent for other commands" [ -z "$(dh 'ledger.sh decisions auto' D2)" ]
+check "decide hook silent when the error ends in a D-number" [ -z "$(jq -n --arg s "$lead" '{session_id: $s, tool_input: {command: "ledger.sh decide auto --by Sam --supersedes 7 \"x\" \"y\""}, tool_response: {stdout: "", stderr: "--supersedes takes one D-number, e.g. D7"}}' | bash "$hooks/posttooluse-decide.sh")" ]
+check "decide hook reads a quoted --consulted before the slug" has "$(dh 'bash ledger.sh decide --consulted "Sam https://x.io/a" --by Sam auto "x" "y"' D2)" 'prompt \"push auto\"'
+check "decide hook runs without python3" bash -c 'd=$(mktemp -d); for t in bash jq cat dirname awk grep sed tr date mkdir rmdir stat; do ln -s "$(command -v "$t")" "$d/$t"; done; out=$(jq -n --arg s "$1" "{session_id: \$s, tool_input: {command: \"ledger.sh decide auto --by Sam x y\"}, tool_response: {stdout: \"D2\"}}" | PATH="$d" bash "$2/posttooluse-decide.sh"); rm -rf "$d"; grep -q ledger-publisher <<<"$out"' _ "$lead" "$hooks"
 
 ad="$PROJECT_LEDGER_ROOT/auto"
 L decide auto --by Sam --kind product "One" "Because one" >/dev/null
