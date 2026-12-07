@@ -66,6 +66,9 @@ expect deny "lead: fd redirection before gh pr create" "$lead" Bash "$(sh_ '2>/d
 expect deny "lead: spaced redirection before git push" "$lead" Bash "$(sh_ '< /dev/null git push')"
 expect deny "lead: unbalanced quote still caught" "$lead" Bash "$(sh_ 'git commit -m "wip')"
 expect deny "lead: git commit in a subshell" "$lead" Bash "$(sh_ '(git commit -m x)')"
+expect deny "subagent: backslash-newline inside git" "$lead" Bash "$(sh_ $'gi\\\nt push')" agent-123
+expect deny "subagent: backslash-newline hiding \$( before git push" "$lead" Bash "$(sh_ $'echo "$\\\n(git push)"')" agent-123
+expect deny "subagent: git push in backticks" "$lead" Bash "$(sh_ 'echo `git push`')" agent-123
 
 # Bound lead: allowed.
 expect allow "lead: Edit in the ledger root" "$lead" Edit "$(edit "$PROJECT_LEDGER_ROOT/demo-proj/LEDGER.md")"
@@ -132,6 +135,14 @@ expect deny "lead: ledger.sh with process substitution" "$lead" Bash "$(sh_ "$L 
 expect deny "lead: ledger.sh appended into the repo" "$lead" Bash "$(sh_ "$L status demo-proj >> $tmp/repo/out.md")"
 expect deny "lead: ledger.sh &> into the repo" "$lead" Bash "$(sh_ "$L status demo-proj &> $tmp/repo/out.md")"
 expect deny "lead: ledger.sh 2> into the repo" "$lead" Bash "$(sh_ "$L status demo-proj 2>$tmp/repo/err")"
+expect deny "lead: ledger.sh >& into the repo" "$lead" Bash "$(sh_ "$L status demo-proj >&$tmp/repo/src.ts")"
+expect deny "lead: ledger.sh >& spaced into the repo" "$lead" Bash "$(sh_ "$L status demo-proj >& $tmp/repo/src.ts")"
+expect deny "lead: ledger.sh 2>& a file named like a number" "$lead" Bash "$(sh_ "$L status demo-proj 2>&1x")"
+expect allow "lead: ledger.sh >& /dev/null" "$lead" Bash "$(sh_ "$L status demo-proj >&/dev/null")"
+expect allow "lead: ledger.sh 1>&2" "$lead" Bash "$(sh_ "$L status demo-proj 1>&2")"
+expect allow "lead: ledger.sh 2>&-" "$lead" Bash "$(sh_ "$L status demo-proj 2>&-")"
+expect deny "lead: backslash-newline hiding \$( in ledger.sh text" "$lead" Bash "$(sh_ "$L decide demo-proj \"\$\\
+(touch $tmp/X)\" why --by lead")"
 expect deny "lead: unbalanced quote" "$lead" Bash "$(sh_ "$L decide demo-proj \"oops")"
 expect deny "lead: ledger.sh then a lookup after a newline" "$lead" Bash "$(sh_ "$L status demo-proj
 gh pr list")"

@@ -93,7 +93,10 @@ is_trusted_ledger() {
 # redirected nowhere but /dev/null or another descriptor. Quote-aware; command and process
 # substitutions and heredocs fail, since their inner commands cannot be checked lexically.
 bash_is_ledger() {
-  local c="$1" i ch nx q="" word="" have=0 redir=0 n=${#1}
+  # Bash drops a backslash-newline before it lexes, so `"$\<newline>(cmd)"` is a substitution.
+  local c="${1//$'\\\n'/}" i j fd ch nx q="" word="" have=0 redir=0 n
+  local delim='^[[:space:];|&()]?$'
+  n=${#c}
   local -a w=()
   _word_end() {
     if [ "$have" = 1 ]; then
@@ -157,9 +160,15 @@ bash_is_ledger() {
         [[ "$have" = 1 && "$word" =~ ^[0-9]+$ ]] && { word="" have=0; }
         _word_end || return 1
         [ "$nx" = ">" ] || [ "$nx" = "|" ] && i=$((i + 1))
-        if [ "${c:i+1:1}" = "&" ]; then # >&2, <&0, >&-
-          i=$((i + 1))
-          while [[ "${c:i+1:1}" =~ [0-9-] ]]; do i=$((i + 1)); done
+        if [ "${c:i+1:1}" = "&" ]; then # >&2, <&0, >&- duplicate a descriptor; >&file writes a file
+          i=$((i + 1)) j=$((i + 1)) fd=""
+          while [[ "${c:j:1}" =~ [0-9] ]]; do fd+="${c:j:1}"; j=$((j + 1)); done
+          [ -z "$fd" ] && [ "${c:j:1}" = "-" ] && { fd="-"; j=$((j + 1)); }
+          if [ -n "$fd" ] && [[ "${c:j:1}" =~ $delim ]]; then
+            i=$((j - 1))
+          else
+            redir=1
+          fi
         elif [ "$ch" = ">" ]; then
           redir=1
         else
@@ -243,11 +252,14 @@ segment_forbidden() {
 }
 
 bash_forbidden() {
-  local seg
+  local seg cmd="$1"
+  # Bash drops a backslash-newline before it splits words, so `gi\<newline>t push` runs git push.
+  cmd="${cmd//$'\\\n'/}"
+  # Backticks are command substitution, like $( ), so their contents are segments too.
   while IFS= read -r seg; do
     seg="${seg#"${seg%%[![:space:]({]*}"}"
     segment_forbidden "$seg" && return 0
-  done < <(tr ';&|()\n' '\n\n\n\n\n\n' <<<"$1")
+  done < <(tr ';&|()`\n' '\n\n\n\n\n\n\n' <<<"$cmd")
   return 1
 }
 
