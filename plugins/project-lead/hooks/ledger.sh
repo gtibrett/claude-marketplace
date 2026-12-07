@@ -718,18 +718,23 @@ ledger_cli() {
         echo "joined ${host:-$sid} to $slug as child"
         return 0
       fi
-      local current
+      local current tmp
+      # Every write to leads holds this lock, so leads joining and leaving at once never drop a row.
+      ledger_lock "$dir/.leads.lock" || return 1
       current=$(ledger_slug_for_session "$sid")
       if [ -n "$current" ] && [ "$current" != "$slug" ]; then
+        ledger_unlock "$dir/.leads.lock"
         echo "this session already leads $current; run leave first" >&2; return 1
       fi
       if [ "$current" != "$slug" ]; then
         printf '%s\t%s\t%s\t%s\t%s\n' "$sid" "${host:--}" "$role" "${*:-}" "${parent:--}" >>"$dir/leads"
       elif [ -n "$host" ] || [ -n "$parent" ]; then # keep the desktop id and parent current; the guard's shared-notes allowance reads the id
-        awk -F'\t' -v OFS='\t' -v s="$sid" -v h="$host" -v p="$parent" '$1 == s { if (h != "") $2 = h; if (p != "") { while (NF < 4) $(NF + 1) = ""; $5 = p } } 1' "$dir/leads" >"$dir/leads.tmp" && mv "$dir/leads.tmp" "$dir/leads"
+        tmp=$(mktemp "$dir/leads.XXXXXX") &&
+          awk -F'\t' -v OFS='\t' -v s="$sid" -v h="$host" -v p="$parent" '$1 == s { if (h != "") $2 = h; if (p != "") { while (NF < 4) $(NF + 1) = ""; $5 = p } } 1' "$dir/leads" >"$tmp" && mv "$tmp" "$dir/leads"
       fi
       # The lead-purity guard enforces only while this marker exists.
       [ "$role" = "lead" ] && touch "$dir/purity-guard"
+      ledger_unlock "$dir/.leads.lock"
       echo "joined $sid (${host:-no desktop id}) to $slug as $role"
       ;;
     leave)
@@ -748,8 +753,12 @@ ledger_cli() {
         done
         echo "this session is not bound to a ledger"; return 0
       fi
-      awk -v s="$sid" '$1 != s' "$root/$slug/leads" >"$root/$slug/leads.tmp" && mv "$root/$slug/leads.tmp" "$root/$slug/leads"
+      local tmp
+      ledger_lock "$root/$slug/.leads.lock" || return 1
+      tmp=$(mktemp "$root/$slug/leads.XXXXXX") &&
+        awk -v s="$sid" '$1 != s' "$root/$slug/leads" >"$tmp" && mv "$tmp" "$root/$slug/leads"
       awk -F'\t' '$3 == "lead" { f = 1 } END { exit !f }' "$root/$slug/leads" || rm -f "$root/$slug/purity-guard"
+      ledger_unlock "$root/$slug/.leads.lock"
       echo "left $slug"
       ;;
     delegate)

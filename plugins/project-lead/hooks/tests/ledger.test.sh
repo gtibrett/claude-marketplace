@@ -452,5 +452,23 @@ check "child join writes no leads row" bash -c "! grep -q kid-sid '$PROJECT_LEDG
 check "child leave drops the row" has "$(K leave)" "left pub as a child"
 check "child row is gone after leave" bash -c "! grep -q local_kidjoin '$PROJECT_LEDGER_ROOT/pub/children.tsv'"
 
+# --- concurrent join and leave ---
+# A lead re-running join (which rewrites its row) while others join and leave must not drop rows.
+CLAUDE_CODE_SESSION_ID=race-resident bash "$cli" init race-leads "Race" >/dev/null
+CLAUDE_CODE_SESSION_ID=race-resident bash "$cli" join race-leads lead >/dev/null
+CLAUDE_CODE_SESSION_ID=race-leaver bash "$cli" join race-leads lead >/dev/null
+pids=()
+for i in $(seq 1 30); do
+  CLAUDE_CODE_SESSION_ID="race-$i" bash "$cli" join race-leads lead >/dev/null 2>&1 & pids+=($!)
+  CLAUDE_CODE_SESSION_ID=race-resident CLAUDE_CODE_HOST_SESSION_ID="local_$i" bash "$cli" join race-leads lead >/dev/null 2>&1 & pids+=($!)
+done
+CLAUDE_CODE_SESSION_ID=race-leaver bash "$cli" leave >/dev/null 2>&1 & pids+=($!)
+wait "${pids[@]}"
+rl="$PROJECT_LEDGER_ROOT/race-leads"
+check "concurrent join and leave keep every row" [ "$(grep -c . "$rl/leads")" -eq 31 ]
+check "the leaver's row is gone" bash -c "! grep -q '^race-leaver' '$rl/leads'"
+check "the guard marker survives while leads remain" [ -f "$rl/purity-guard" ]
+check "no temporary leads files are left" [ -z "$(ls "$rl" | grep '^leads\.')" ]
+
 echo
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
