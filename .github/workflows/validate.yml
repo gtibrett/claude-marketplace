@@ -69,3 +69,29 @@ jobs:
                --exclude-dir=.git --exclude-dir=.github . ; then
             echo "Found a personal email or a literal token. Remove it before merging."; exit 1
           fi
+
+  hook-tests:
+    # Hooks and CLIs run on users' machines, so their shell tests run on Linux and on macOS (bash 3.2).
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Plugin shell tests
+        run: |
+          set -uo pipefail
+          shopt -s nullglob
+          command -v jq >/dev/null || { echo "::error::jq is missing on this runner"; exit 1; }
+          status=0
+          for t in plugins/*/hooks/tests/*.test.sh plugins/*/tests/*.test.sh; do
+            echo "::group::$t"
+            if bash "$t"; then echo "ok   $t"; else echo "::error file=$t::$t failed"; status=1; fi
+            echo "::endgroup::"
+          done
+          exit $status
