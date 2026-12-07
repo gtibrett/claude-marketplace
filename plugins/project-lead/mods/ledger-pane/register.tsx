@@ -5,7 +5,8 @@ import { currentDecisions, paneMarkdown, unratifiedDecisions } from './model'
 import type { LedgerView } from '../../types'
 
 const PANE = 'ledger'
-const FILES = ['LEDGER.md', 'DECISIONS.md', 'STATUS.md', 'published']
+// `publish` holds the published page's URL; `published` only lists the D-numbers already pushed.
+const FILES = ['LEDGER.md', 'DECISIONS.md', 'STATUS.md', 'publish']
 const view = atom({ plugin: 'project-lead', key: 'ledgerView' } as const, null as LedgerView | null, { shape: 'view-2' })
 
 // The engine has no file-watch event, so the pane refreshes when something that can change the ledger happens:
@@ -102,7 +103,7 @@ export async function refresh($: Engine): Promise<void> {
         status: await text('STATUS.md'),
         decisions: currentDecisions(decisionsText),
         unratified: unratifiedDecisions(decisionsText),
-        publishedUrl: (await text('published')).trim(),
+        publishedUrl: (await text('publish')).trim(),
         mtimeMs,
       }
       await update($, view, () => next)

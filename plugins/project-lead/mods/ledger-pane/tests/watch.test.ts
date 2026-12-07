@@ -8,6 +8,7 @@ function stage(on: On, files: Record<string, string>, opts: { failList?: () => b
   const clock = mock.clock(on)
   const opened: string[] = []
   const count = { reads: 0 }
+  const paths: string[] = []
   let mtime = 1
   mock.env(on, { HOME: '/home/x', PROJECT_LEDGER_ROOT: ROOT })
   on('session.start', ($, e) => ({ cwd: (e as { cwd: string }).cwd }) as never)
@@ -19,6 +20,7 @@ function stage(on: On, files: Record<string, string>, opts: { failList?: () => b
   })
   on('fs.read', ($, e) => {
     count.reads += 1
+    paths.push(e.path)
 
     return (Object.hasOwn(files, e.path) ? { value: files[e.path] } : { deny: 'ENOENT' }) as never
   })
@@ -30,7 +32,7 @@ function stage(on: On, files: Record<string, string>, opts: { failList?: () => b
     return { value: { isPlaced: true } } as never
   })
 
-  return { clock, opened, count, touch: () => void (mtime += 1) }
+  return { clock, opened, count, paths, touch: () => void (mtime += 1) }
 }
 
 const TURN = { answer: '', durationMs: 1, isAborted: false, turnId: 't', reason: 'answer' } as never
@@ -56,6 +58,19 @@ describe('ledger pane refresh', () => {
     await $.turn.complete(TURN)
     expect(s.count.reads).toBeGreaterThan(afterLoad)
     expect(s.opened).toEqual(['ledger'])
+  })
+
+  test('the published link comes from publish, never the published D-number list', async ($, on) => {
+    const files: Record<string, string> = {
+      [`${ROOT}/demo/leads`]: `${SID}\t\tlead\tdemo\n`,
+      [`${ROOT}/demo/LEDGER.md`]: '# Ledger',
+      [`${ROOT}/demo/published`]: 'D1\nD2\n',
+      [`${ROOT}/demo/publish`]: 'https://www.notion.so/page\n',
+    }
+    const s = stage(on, files)
+    await $.session.start({ cwd: '/work' } as never)
+    expect(s.paths).toContain(`${ROOT}/demo/publish`)
+    expect(s.paths).not.toContain(`${ROOT}/demo/published`)
   })
 
   test('a read error is retried at the next event', async ($, on) => {
