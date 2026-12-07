@@ -184,8 +184,19 @@ bash_is_ledger() {
   _seg_end
 }
 
-# Reads follow the write allowances: ledger root, plans, scratchpad, memory.
-read_allowed() { write_allowed "$@"; }
+# Reads follow the write allowances (ledger root, plans, scratchpad, memory), plus this plugin's
+# references/ (read only), which the skills and standing rules send a lead to: brief, relay and
+# routing templates.
+read_allowed() { # <normalized path> <session_id>
+  write_allowed "$@" && return 0
+  local p ref
+  p=$(canon "$1")
+  for ref in "$here/../references" "${CLAUDE_PLUGIN_ROOT:+$CLAUDE_PLUGIN_ROOT/references}"; do
+    [ -n "$ref" ] || continue
+    under "$p" "$(canon "$(normalize_path "$ref" /)")" && return 0
+  done
+  return 1
+}
 
 # Child reports land in the shared notes folder of the lead's desktop session (column 2 of leads).
 # Compared on physical paths only, so `..`, symlinks and other spellings of HOME all resolve first.
@@ -258,11 +269,28 @@ bash_forbidden() {
   # Bash drops a backslash-newline before it splits words, so `gi\<newline>t push` runs git push.
   # A quoted variable as the pattern, because bash 3.2 mishandles $'...' inside ${//}.
   cmd="${cmd//"$bsnl"/}"
-  # Backticks are command substitution, like $( ), so their contents are segments too.
+  # Backticks are command substitution, like $( ), so their contents are segments too. Text inside
+  # single quotes is literal to bash, so it is never split: a decision may mention `git push`.
+  local split="" i ch q=""
+  for ((i = 0; i < ${#cmd}; i++)); do
+    ch="${cmd:i:1}"
+    if [ "$q" = "'" ]; then
+      [ "$ch" = "'" ] && q=""
+      [ "$ch" = $'\n' ] && ch=" "
+      split+="$ch"; continue
+    fi
+    case "$ch" in
+      "\\") split+="$ch${cmd:i+1:1}"; i=$((i + 1)); continue ;;
+      "'") [ "$q" = '"' ] || q="'" ;;
+      '"') if [ "$q" = '"' ]; then q=""; else q='"'; fi ;;
+      ';' | '&' | '|' | '(' | ')' | '`') ch=$'\n' ;;
+    esac
+    split+="$ch"
+  done
   while IFS= read -r seg; do
     seg="${seg#"${seg%%[![:space:]({]*}"}"
     segment_forbidden "$seg" && return 0
-  done < <(tr ';&|()`\n' '\n\n\n\n\n\n\n' <<<"$cmd")
+  done <<<"$split"
   return 1
 }
 
