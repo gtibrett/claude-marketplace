@@ -528,5 +528,31 @@ else
 fi
 chmod u+w "$PROJECT_LEDGER_ROOT/ro/DECISIONS.md"
 
+# --- roster writes that fail are reported, not swallowed (an mv that fails works as root too) ---
+mkdir -p "$tmp/failbin"; printf '#!/bin/sh\nexit 1\n' >"$tmp/failbin/mv"; chmod +x "$tmp/failbin/mv"
+F() { PATH="$tmp/failbin:$PATH" CLAUDE_CODE_SESSION_ID="$1" bash "$cli" "${@:2}"; }
+L init wf "Wf" >/dev/null; L leave >/dev/null
+check "delegate fails when children.tsv cannot be rewritten" bash -c "! PATH='$tmp/failbin:$PATH' bash '$cli' delegate wf local_wf >/dev/null 2>&1"
+check "a failed delegate records no child" bash -c "! grep -q '^local_wf' '$PROJECT_LEDGER_ROOT/wf/children.tsv'"
+check "a failed delegate leaves no temp file" bash -c "! ls '$PROJECT_LEDGER_ROOT/wf/' | grep -q 'children.tsv.tmp'"
+check "a failed delegate releases the lock" [ ! -e "$PROJECT_LEDGER_ROOT/wf/.children.lock" ]
+C join wf child >/dev/null
+out=$(F "$child" leave 2>&1); rc=$?
+check "child leave fails when children.tsv cannot be rewritten" [ "$rc" -ne 0 ]
+check "a failed child leave says so" lacks "$out" "left wf"
+C leave >/dev/null
+L join wf lead >/dev/null
+out=$(F "$lead" leave 2>&1); rc=$?
+check "lead leave fails when leads cannot be rewritten" [ "$rc" -ne 0 ]
+check "a failed lead leave keeps the guard" [ -f "$PROJECT_LEDGER_ROOT/wf/purity-guard" ]
+check "a failed lead leave releases the lock" [ ! -e "$PROJECT_LEDGER_ROOT/wf/.leads.lock" ]
+out=$(CLAUDE_CODE_HOST_SESSION_ID=local_wf2 F "$lead" join wf lead 2>&1); rc=$?
+check "join fails when a rebind cannot be written" [ "$rc" -ne 0 ]
+check "a failed join does not say joined" lacks "$out" "joined"
+mkdir "$PROJECT_LEDGER_ROOT/wf/publish"
+check "set-url fails when the URL cannot be saved" bash -c "! CLAUDE_CODE_SESSION_ID='$lead' bash '$cli' publish wf --set-url https://example.com/p >/dev/null 2>&1"
+rmdir "$PROJECT_LEDGER_ROOT/wf/publish"
+L leave >/dev/null
+
 echo
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

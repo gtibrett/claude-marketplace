@@ -311,7 +311,10 @@ ledger_child_upsert() {
     { print }
     END { if (!found) print s, pick(r, ""), pick(t, ""), pick(b, ""), pick(p, ""), pick(m, ""), pick(st, "running") }
   ' "$tsv" >"$tmp" && mv "$tmp" "$tsv"
+  local rc=$?
+  [ "$rc" -eq 0 ] || { rm -f "$tmp"; echo "could not write $tsv" >&2; }
   ledger_unlock "$dir/.children.lock"
+  return "$rc"
 }
 
 # Writes STATUS.md from children.tsv and, for GitHub repositories when `gh` is installed, one
@@ -459,7 +462,7 @@ ledger_doctor() {
     if [ -z "$newest" ] || [ "$f" -nt "$newest" ]; then newest="$f"; fi
   done < <(awk -F'\t' '$3 == "lead" && $1 ~ /^[A-Za-z0-9-]+$/ { print $1 }' "$dir/leads" 2>/dev/null)
   if [ -n "$newest" ]; then
-    age=$(( $(date +%s) - $(date -r "$newest" +%s) ))
+    age=$(( $(date +%s) - $(file_mtime "$newest" || echo 0) ))
     [ "$age" -ge 0 ] || age=0
     if [ "$age" -ge 86400 ]; then age="$((age / 86400))d"; elif [ "$age" -ge 3600 ]; then age="$((age / 3600))h"; else age="$((age / 60))m"; fi
     ctx=$(awk -F'\t' 'NR == 1 && $1 ~ /^[0-9]+$/ { printf "%d tokens%s, measured %s", $1, ($2 != "" ? " (" $2 "% of window)" : ""), $3 }' "$newest")
@@ -673,7 +676,8 @@ ledger_publish() {
     --set-url)
       if [[ "${2:-}" != https://* ]] || ledger_has_ctl "$2"; then echo "--set-url takes one https URL" >&2; return 2; fi
       ledger_require_lead "$dir" || return $?
-      printf '%s\n' "$2" >"$dir/publish"; echo "$2" ;;
+      printf '%s\n' "$2" >"$dir/publish" || { echo "could not write $dir/publish" >&2; return 1; }
+      echo "$2" ;;
     --mark|--mark-superseded|--mark-ratified)
       local suffix="" ratified=""
       [ "$1" = "--mark-superseded" ] && suffix=" superseded"
@@ -762,15 +766,17 @@ ledger_cli() {
         ledger_unlock "$dir/.leads.lock"
         echo "this session is already in $slug as $had_role; run leave first to rejoin as $role" >&2; return 1
       fi
+      local ok=0
       if [ "$current" != "$slug" ]; then
-        printf '%s\t%s\t%s\t%s\t%s\n' "$sid" "${host:--}" "$role" "${*:-}" "${parent:--}" >>"$dir/leads"
+        printf '%s\t%s\t%s\t%s\t%s\n' "$sid" "${host:--}" "$role" "${*:-}" "${parent:--}" >>"$dir/leads" || ok=1
       elif [ -n "$host" ] || [ -n "$parent" ]; then # keep the desktop id and parent current; the guard's shared-notes allowance reads the id
-        tmp=$(mktemp "$dir/leads.XXXXXX") &&
-          awk -F'\t' -v OFS='\t' -v s="$sid" -v h="$host" -v p="$parent" '$1 == s { if (h != "") $2 = h; if (p != "") { while (NF < 4) $(NF + 1) = ""; $5 = p } } 1' "$dir/leads" >"$tmp" && mv "$tmp" "$dir/leads"
+        { tmp=$(mktemp "$dir/leads.XXXXXX") &&
+          awk -F'\t' -v OFS='\t' -v s="$sid" -v h="$host" -v p="$parent" '$1 == s { if (h != "") $2 = h; if (p != "") { while (NF < 4) $(NF + 1) = ""; $5 = p } } 1' "$dir/leads" >"$tmp" && mv "$tmp" "$dir/leads"; } || { ok=1; rm -f "$tmp"; }
       fi
       # The lead-purity guard enforces only while this marker exists.
-      [ "$role" = "lead" ] && touch "$dir/purity-guard"
+      [ "$ok" -eq 0 ] && [ "$role" = "lead" ] && { touch "$dir/purity-guard" || ok=1; }
       ledger_unlock "$dir/.leads.lock"
+      [ "$ok" -eq 0 ] || { echo "could not record $sid in $dir/leads" >&2; return 1; }
       echo "joined $sid (${host:-no desktop id}) to $slug as $role"
       ;;
     leave)
@@ -781,7 +787,10 @@ ledger_cli() {
           if awk -F'\t' -v s="$sid" -v h="$host" '!/^#/ && ($1 == s || (h != "" && $1 == h)) { f = 1 } END { exit !f }' "${cdir}children.tsv"; then
             slug=$(basename "$cdir")
             ledger_lock "${cdir}.children.lock" || return 1
-            awk -F'\t' -v s="$sid" -v h="$host" '/^#/ || !($1 == s || (h != "" && $1 == h))' "${cdir}children.tsv" >"${cdir}children.tsv.tmp" && mv "${cdir}children.tsv.tmp" "${cdir}children.tsv"
+            if ! { awk -F'\t' -v s="$sid" -v h="$host" '/^#/ || !($1 == s || (h != "" && $1 == h))' "${cdir}children.tsv" >"${cdir}children.tsv.tmp" && mv "${cdir}children.tsv.tmp" "${cdir}children.tsv"; }; then
+              rm -f "${cdir}children.tsv.tmp"; ledger_unlock "${cdir}.children.lock"
+              echo "could not update ${cdir}children.tsv; still a child of $slug" >&2; return 1
+            fi
             ledger_unlock "${cdir}.children.lock"
             echo "left $slug as a child"
             return 0
@@ -791,8 +800,11 @@ ledger_cli() {
       fi
       local tmp
       ledger_lock "$root/$slug/.leads.lock" || return 1
-      tmp=$(mktemp "$root/$slug/leads.XXXXXX") &&
-        awk -v s="$sid" '$1 != s' "$root/$slug/leads" >"$tmp" && mv "$tmp" "$root/$slug/leads"
+      if ! { tmp=$(mktemp "$root/$slug/leads.XXXXXX") &&
+        awk -v s="$sid" '$1 != s' "$root/$slug/leads" >"$tmp" && mv "$tmp" "$root/$slug/leads"; }; then
+        rm -f "$tmp"; ledger_unlock "$root/$slug/.leads.lock"
+        echo "could not update $root/$slug/leads; still in $slug" >&2; return 1
+      fi
       awk -F'\t' '$3 == "lead" { f = 1 } END { exit !f }' "$root/$slug/leads" || rm -f "$root/$slug/purity-guard"
       ledger_unlock "$root/$slug/.leads.lock"
       echo "left $slug"
