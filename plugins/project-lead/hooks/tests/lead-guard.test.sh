@@ -69,6 +69,9 @@ expect deny "lead: git commit in a subshell" "$lead" Bash "$(sh_ '(git commit -m
 expect deny "subagent: backslash-newline inside git" "$lead" Bash "$(sh_ $'gi\\\nt push')" agent-123
 expect deny "subagent: backslash-newline hiding \$( before git push" "$lead" Bash "$(sh_ $'echo "$\\\n(git push)"')" agent-123
 expect deny "subagent: git push in backticks" "$lead" Bash "$(sh_ 'echo `git push`')" agent-123
+expect allow "subagent: git push in backticks inside single quotes is text" "$lead" Bash "$(sh_ "echo 'Use \`git push\` for publishing.'")" agent-123
+expect deny "subagent: git push in backticks inside double quotes" "$lead" Bash "$(sh_ 'echo "run `git push` now"')" agent-123
+expect deny "subagent: git push after a closed single-quoted string" "$lead" Bash "$(sh_ "echo 'a;b'; git push")" agent-123
 
 # Bound lead: allowed.
 expect allow "lead: Edit in the ledger root" "$lead" Edit "$(edit "$PROJECT_LEDGER_ROOT/demo-proj/LEDGER.md")"
@@ -81,6 +84,9 @@ expect allow "lead: Write in the memory directory" "$lead" Write "$(edit "$memor
 
 # Wider guard: a bound lead's own calls are limited; lookups go to lead-runner.
 rd() { jq -n --arg p "$1" '{file_path: $p}'; }
+expect allow "lead: Read the plugin's brief template" "$lead" Read "$(rd "$hooks/../references/brief-template.md")"
+expect deny "lead: Write the plugin's references" "$lead" Write "$(edit "$hooks/../references/brief-template.md")"
+expect deny "lead: Read .. out of the plugin's references" "$lead" Read "$(rd "$hooks/../references/../hooks/ledger.sh")"
 L='bash "${CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh"'
 for t in mcp__ccd_session_mgmt__set_session_title mcp__ccd_sidebar__mark_completed mcp__ccd_sidebar__set_unread \
   mcp__ccd_sidebar__set_pinned mcp__ccd_sidebar__move_sessions mcp__ccd_session__mark_chapter mcp__ccd_turn__wrap_up; do
@@ -121,6 +127,7 @@ expect allow "lead: decide with a newline in quoted text" "$lead" Bash "$(sh_ "$
 line two\" --by lead")"
 expect allow "lead: decide text that looks like redirects" "$lead" Bash "$(sh_ "$L decide demo-proj '> 50% want it' \"3>2 options\" '&>1' --by lead")"
 expect allow "lead: decide with \$( and backticks in single quotes" "$lead" Bash "$(sh_ "$L decide demo-proj 'run \$(x) and \`y\`' --by lead")"
+expect allow "lead: decide that mentions git push in backticks" "$lead" Bash "$(sh_ "$L decide demo-proj 'Use \`git push\` for publishing.' why --by lead")"
 expect deny "lead: BASH_ENV before bash ledger.sh" "$lead" Bash "$(sh_ "BASH_ENV=$tmp/evil $L status demo-proj")"
 expect deny "lead: PATH override with bare ledger.sh" "$lead" Bash "$(sh_ "PATH=$tmp/x ledger.sh status")"
 expect deny "lead: someone else's ledger.sh" "$lead" Bash "$(sh_ "bash $tmp/attacker/ledger.sh status")"
