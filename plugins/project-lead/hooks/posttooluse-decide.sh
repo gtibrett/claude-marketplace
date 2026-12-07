@@ -58,6 +58,8 @@ dir="$(ledger_root)/$slug"
 ledger_is_lead "$dir" "$session_id" || exit 0
 [ "$(ledger_config_value publishTarget 2>/dev/null)" = notion ] || exit 0
 [ -n "$(ledger_config_value ledgerPublishParent 2>/dev/null)" ] || exit 0
+# Only a ledger the user agreed to publish: a "keep it on disk" answer is itself a recorded decision.
+ledger_publish_enabled "$dir" || exit 0
 
 msg="A decision was recorded in $slug and publishTarget is notion. Now dispatch Agent with subagent_type project-lead:ledger-publisher, model haiku and prompt \"push $slug\" (it runs init first when the ledger has no page). Relay nothing unless it reports an error."
 jq -n --arg m "$msg" '{hookSpecificOutput: {hookEventName: "PostToolUse", additionalContext: $m}}'

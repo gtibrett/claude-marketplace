@@ -24,6 +24,7 @@ The CLI is `bash "${CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh" <command>`. It identifi
 5. **Publishing.** Read `ledger.sh config publishTarget`. When it is not `disk`, offer to publish
    the decisions through that target's adapter skill (`publish-ledger-to-<target>`, run by a
    subagent (model per [`model-routing.md`](../../references/model-routing.md)), never by the lead).
+   On yes, run `ledger.sh publish <slug> --enable` first; publishing never starts without it.
    Record the user's answer, yes or no, as the ledger's first new decision: `decide <slug> --by
    <user> --kind process "Publish this ledger's decisions to <target> under <parent>" "<why the
    user chose it>"` (or "Keep this ledger on disk only"). Never change who can see a published page.

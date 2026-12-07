@@ -25,6 +25,7 @@ Answer from disk and the session list, not from memory. Under 25 lines.
 4. Then list what needs the user:
    - **unratified lead calls** (`ledger.sh decisions <slug> --unratified`), to ratify or reverse;
    - **unpublished decisions**: `STATUS.md`'s Publishing line, when `publishTarget` is not
-     `disk`. Have the adapter subagent `push` them now, and before posting a merge request to
+     `disk` and `ledger.sh publish <slug> --enabled` succeeds (the user agreed to publish this
+     ledger). Have the adapter subagent `push` them now, and before posting a merge request to
      the user;
    - **relay gaps**: the `Relay gaps` rows in `LEDGER.md`.

@@ -257,7 +257,9 @@ ledger_decide() {
   [ -n "$consulted" ] && line="$line Consulted: $consulted."
   [ -n "$from" ] && line="$line Settled in: $from."
   [ -n "$sup" ] && line="$line Supersedes $sup."
-  printf '%s\n' "$line" >>"$dir/DECISIONS.md"
+  if ! printf '%s\n' "$line" >>"$dir/DECISIONS.md"; then
+    ledger_unlock "$dir/.decide.lock"; echo "could not write $dir/DECISIONS.md; $id was not recorded" >&2; return 1
+  fi
   ledger_unlock "$dir/.decide.lock"
   ledger_refresh_publishing "$dir" "$slug" 2>/dev/null
   echo "$id"
@@ -287,7 +289,9 @@ ledger_ratify() {
   if ! ledger_decisions "$dir/DECISIONS.md" unratified | grep -qE "^- \\*\\*$id\\*\\* "; then
     ledger_unlock "$dir/.decide.lock"; echo "$id was ratified meanwhile" >&2; return 2
   fi
-  printf -- '- Ratified · %s · %s · Accountable: %s.\n' "$(date +%F)" "$id" "$by" >>"$dir/DECISIONS.md"
+  if ! printf -- '- Ratified · %s · %s · Accountable: %s.\n' "$(date +%F)" "$id" "$by" >>"$dir/DECISIONS.md"; then
+    ledger_unlock "$dir/.decide.lock"; echo "could not write $dir/DECISIONS.md; $id was not ratified" >&2; return 1
+  fi
   ledger_unlock "$dir/.decide.lock"
   echo "ratified $id"
 }
@@ -455,7 +459,10 @@ ledger_doctor() {
 
 # --- publishing ---
 
-LEDGER_PUBLISH_USAGE='usage: ledger.sh publish <slug> [--pending|--stale|--mark D<n>...|--mark-superseded D<n>...|--url|--set-url <url>]  (no flag renders PUBLISHED.md)'
+LEDGER_PUBLISH_USAGE='usage: ledger.sh publish <slug> [--pending|--stale|--mark D<n>...|--mark-superseded D<n>...|--url|--set-url <url>|--enable|--enabled]  (no flag renders PUBLISHED.md)'
+
+# True once the user agreed to publish this ledger (init or backfill ran --enable), or it already has a page.
+ledger_publish_enabled() { [ -f "$1/publish-enabled" ] || [ -s "$1/publish" ]; }
 
 ledger_config_value() {
   [ -f "$(ledger_root)/config" ] || return 1
@@ -647,6 +654,8 @@ ledger_publish() {
     --pending) ledger_pending "$dir" ;;
     --stale) ledger_stale "$dir" ;;
     --url) if [ -s "$dir/publish" ]; then cat "$dir/publish"; else echo "$slug has no published page yet" >&2; return 1; fi ;;
+    --enabled) ledger_publish_enabled "$dir" ;;
+    --enable) ledger_require_lead "$dir" || return $?; touch "$dir/publish-enabled" && echo "publishing enabled for $slug" ;;
     --set-url)
       if [[ "${2:-}" != https://* ]] || ledger_has_ctl "$2"; then echo "--set-url takes one https URL" >&2; return 2; fi
       ledger_require_lead "$dir" || return $?
@@ -725,6 +734,12 @@ ledger_cli() {
       if [ -n "$current" ] && [ "$current" != "$slug" ]; then
         ledger_unlock "$dir/.leads.lock"
         echo "this session already leads $current; run leave first" >&2; return 1
+      fi
+      local had_role
+      had_role=$(awk -F'\t' -v s="$sid" '$1 == s { print $3; exit }' "$dir/leads" 2>/dev/null)
+      if [ "$current" = "$slug" ] && [ -n "$had_role" ] && [ "$had_role" != "$role" ]; then
+        ledger_unlock "$dir/.leads.lock"
+        echo "this session is already in $slug as $had_role; run leave first to rejoin as $role" >&2; return 1
       fi
       if [ "$current" != "$slug" ]; then
         printf '%s\t%s\t%s\t%s\t%s\n' "$sid" "${host:--}" "$role" "${*:-}" "${parent:--}" >>"$dir/leads"
