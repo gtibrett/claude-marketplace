@@ -47,7 +47,9 @@ tools is found, stop and tell the user to enable the Notion connector.
 Runs automatically after `ledger.sh decide` records any decision (the
 PostToolUse hook tells the lead to dispatch the `ledger-publisher` agent), and on each `status`.
 
-0. If `ledger.sh publish <slug> --url` fails (no page yet), run **init** first, then continue.
+0. If `ledger.sh publish <slug> --enabled` fails, the user has not agreed to publish this
+   ledger: report "publishing is not enabled for <slug>" and stop. If `ledger.sh publish <slug>
+   --url` fails (no page yet), run **init** first, then continue.
 
 1. `ledger.sh publish <slug> --pending` prints one tab-separated line per unpublished decision, of every kind: ID, date, kind, decision, why, Accountable, Consulted, status. If empty,
    report "nothing pending" and stop.
@@ -66,6 +68,7 @@ PostToolUse hook tells the lead to dispatch the `ledger-publisher` agent), and o
 
 ## backfill `<slug>`
 
-One time per ledger, only on the user's yes for that ledger. Run **init** if there is no page,
+One time per ledger, only on the user's yes for that ledger: run `ledger.sh publish <slug>
+--enable` first. Run **init** if there is no page,
 then **push**: pending already covers every unpublished decision, process and untyped legacy rows included.
 The published ledger is the project's durable record for Claude and the team, so nothing is filtered by kind.

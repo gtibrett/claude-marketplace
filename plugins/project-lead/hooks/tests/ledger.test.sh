@@ -40,6 +40,9 @@ check "leave keeps marker while a lead remains" [ -f "$g" ]
 L leave >/dev/null
 check "leave of last lead removes marker" [ ! -f "$g" ]
 L join demo lead >/dev/null
+check "an observer cannot rejoin as lead without leaving" bash -c "! CLAUDE_CODE_SESSION_ID=dddd bash '$cli' join demo lead 2>/dev/null"
+check "the observer keeps its role after a refused rejoin" grep -q $'^dddd\t[^\t]*\tobserver' "$PROJECT_LEDGER_ROOT/demo/leads"
+check "a lead cannot rejoin as observer without leaving" bash -c "! CLAUDE_CODE_SESSION_ID='$lead' bash '$cli' join demo observer 2>/dev/null"
 check "observer decide refused" bash -c "! CLAUDE_CODE_SESSION_ID=dddd bash '$cli' decide demo --by Alexis 'X.' 'Observers read only.' 2>/dev/null"
 check "an observer's compaction start is not told it is a lead" lacks "$(jq -n '{session_id: "dddd", source: "compact"}' | bash "$hooks/sessionstart-ledger.sh")" "You are a lead session"
 check "an observer's precompact says nothing" [ -z "$(jq -n '{session_id: "dddd"}' | bash "$hooks/precompact-ledger.sh")" ]
@@ -416,6 +419,11 @@ printf 'publishTarget=notion\nledgerPublishParent=https://www.notion.so/Parent-0
 dh() { # <command> <response>
   jq -n --arg s "$lead" --arg c "$1" --arg r "$2" '{session_id: $s, tool_input: {command: $c}, tool_response: {stdout: $r}}' | bash "$hooks/posttooluse-decide.sh"
 }
+check "decide hook silent before the user agreed to publish" [ -z "$(dh 'bash ledger.sh decide auto --by Sam --kind process "Keep this ledger on disk only" "Private"' "D1")" ]
+check "publish --enabled fails before --enable" bash -c "! CLAUDE_CODE_SESSION_ID='$lead' bash '$cli' publish auto --enabled"
+check "a child cannot enable publishing" bash -c "! CLAUDE_CODE_SESSION_ID='$child' bash '$cli' publish auto --enable 2>/dev/null"
+L publish auto --enable >/dev/null
+check "publish --enabled succeeds after --enable" L publish auto --enabled
 out=$(dh 'bash ledger.sh decide auto --by Sam --kind product "Ship it" "Because"' "D1")
 check "decide hook dispatches the publisher" has "$out" "project-lead:ledger-publisher"
 check "decide hook names haiku and the slug" has "$out" 'haiku and prompt \"push auto\"'
@@ -478,6 +486,21 @@ check "concurrent join and leave keep every row" [ "$(grep -c . "$rl/leads")" -e
 check "the leaver's row is gone" bash -c "! grep -q '^race-leaver' '$rl/leads'"
 check "the guard marker survives while leads remain" [ -f "$rl/purity-guard" ]
 check "no temporary leads files are left" [ -z "$(ls "$rl" | grep '^leads\.')" ]
+
+# --- a failed append is not reported as recorded ---
+L init ro "RO" >/dev/null; L leave >/dev/null; L join ro lead >/dev/null
+L decide ro --by lead "Unratified call." "A lead call to ratify later." >/dev/null
+chmod a-w "$PROJECT_LEDGER_ROOT/ro/DECISIONS.md"
+if [ -w "$PROJECT_LEDGER_ROOT/ro/DECISIONS.md" ]; then
+  pass "failed-write checks skipped (running as root)"
+else
+  out=$(L decide ro --by Alexis "Lost." "The file is read-only." 2>&1); rc=$?
+  check "decide fails when DECISIONS.md cannot be written" [ "$rc" -ne 0 ]
+  check "decide prints no D-number on a failed write" bash -c '! grep -qxE "D[0-9]+" <<<"$1"' _ "$out"
+  check "ratify fails when DECISIONS.md cannot be written" bash -c "! CLAUDE_CODE_SESSION_ID='$lead' bash '$cli' ratify ro D1 --by Alexis >/dev/null 2>&1"
+  check "the decide lock is released after a failed write" [ ! -e "$PROJECT_LEDGER_ROOT/ro/.decide.lock" ]
+fi
+chmod u+w "$PROJECT_LEDGER_ROOT/ro/DECISIONS.md"
 
 echo
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }
