@@ -5,6 +5,10 @@ holds every settled decision and the project state. The lead plans, decides and 
 child sessions build. Hooks re-inject the ledger and the lead's standing rules after every
 compaction, so the lead keeps its session id and never needs `/clear`.
 
+It does not assume an issue tracker, docs tool or code host. Tickets, pages and PRs are read
+through whatever connectors or CLIs your sessions already have (Linear, Jira, Notion, Confluence,
+GitHub, GitLab and so on). The few built-in integrations are optional and named below.
+
 ## License and support
 
 MIT licensed; see [LICENSE](LICENSE). Copyright CO:CREATE (Gesso Labs, Inc.). Written and
@@ -17,14 +21,17 @@ Report problems as issues on this repository.
 
 - **The Claude desktop app.** Leads delegate through its sessions; the CLI alone is not supported.
 - **`jq`.** Every hook silently does nothing without it: no guard, no re-injection.
-- **`gh`, authenticated** (`gh auth login`). `status` and `archive` use it for PR state.
+- **Optional: `gh`, authenticated** (`gh auth login`), for GitHub repositories. `status` uses it
+  to fill PR state, checks and review in `STATUS.md`. Without it, or for repositories on another
+  code host, those columns stay empty and `STATUS.md` lists the repos under "Not checked";
+  `lead-runner` can look them up with whatever tool reaches that host.
 - **The plugin's mods enabled.** The `statusline` mod measures a lead and draws the status line;
   the `ledger-pane` mod docks the ledger beside the chat. Both need Claude Code 2.1.287 or later.
-- **The Notion connector**, enabled, when `publishTarget` is `notion`. Without it the publisher
-  says so and asks you to enable it.
+- **Optional: a connector for your publish target**, when `publishTarget` is not `disk` (the
+  Notion connector for `notion`). Without it the publisher says so and asks you to enable it.
 - **Not ZDR compatible.** Don't use it with an organization that has Zero Data Retention.
 
-`ledger.sh doctor [slug]` checks all of this except the ledger pane. It prints a dependencies block (`jq`, `gh`, desktop
+`ledger.sh doctor [slug]` checks all of this except the ledger pane. It prints a dependencies block (`jq`, `gh` as optional, desktop
 app, statusline mod), each line marked ok, missing or unknown with a one-line
 fix, then per ledger: guard on or off, `LEDGER.md` size against its injection share, standing
 rules size, `children.tsv`, the newest context reading and the last
@@ -91,8 +98,10 @@ turns off. The ledger stays on disk.
 ### status
 
 `/project-lead:status [slug]` runs `ledger.sh status`, which writes `STATUS.md` from
-`children.tsv` and one `gh pr list` per repository (PR state, checks, review, merged children to
-archive, unratified decisions, lead context size, unpublished decisions), then adds model, effort
+`children.tsv` (PR state, checks, review, merged children to archive, unratified decisions, lead
+context size, unpublished decisions). PR columns come from one `gh pr list` per GitHub repository
+when `gh` is installed; other repositories are listed under "Not checked" for `lead-runner` to look
+up. It then adds model, effort
 and state from the session list, the model mix and relay gaps. `STATUS.md` is generated and never
 injected.
 
@@ -141,7 +150,7 @@ leaves), two `PreToolUse` checks apply:
 - **Purity.** The lead and its subagents (which share its session id) may not Edit, MultiEdit,
   Write or NotebookEdit outside the ledger root, `.claude/plans/`, the session
   scratchpad and the memory directory, and may not run `git commit`, `git push` or
-  `gh pr create`.
+  open a PR from the command line (`gh pr create`, `glab mr create`).
 - **Lead calls.** A bound lead's own calls are restricted to coordination: this plugin's
   `ledger.sh` (no chaining, substitution or redirects), session start, stop, archive, title and
   sidebar tools, PR `get_status`, `bind_pr`, `set_monitor` and `unbind_pr` (not `set_auto_merge`), `Agent`, messaging, `AskUserQuestion`, the task list, plan mode, `Skill`,
@@ -150,7 +159,8 @@ leaves), two `PreToolUse` checks apply:
   subagent (it carries an `agent_id`) keeps its lookups.
 
 `lead-runner` (Haiku, no file-edit tools) does the lookups the guard denies a lead (grep, git,
-`gh`, Linear, Notion) and returns a short answer. It makes a connector write (a comment, status or
+the code host's CLI, and whatever tracker, docs or code-host connectors the session has, such as
+Linear, Jira, Notion or GitHub) and returns a short answer. It makes a connector write (a comment, status or
 label change) only when the lead asks for that exact write. This keeps the lead's context small.
 
 The guard is a guard rail, not a sandbox: it reads commands lexically. It does not catch writes
@@ -186,7 +196,9 @@ allows everything. `ledger.sh leave`, or deleting
 
 ## Publishing
 
-`publishTarget` chooses where decisions go. Adapters never change who can see a page.
+`publishTarget` chooses where decisions go. `disk` is built in; every other target is an adapter
+skill named `publish-ledger-to-<target>`, and `notion` is the one that ships. Adapters never change
+who can see a page.
 
 - **disk** (default). `ledger.sh publish <slug>` renders `PUBLISHED.md` next to the ledger (goal,
   open questions, decisions table, children). Copy or symlink it into a repository to keep it in
@@ -200,7 +212,11 @@ allows everything. `ledger.sh leave`, or deleting
   the call. It uses the Notion connector only, and needs `publishTarget` set to `notion`, `ledgerPublishParent` non-empty, and the user's yes for this ledger (`init` and `backfill` record it with `ledger.sh publish <slug> --enable`; a ledger that already has a page counts). `status` reports
   "N decisions unpublished" when anything is pending.
 
-There is no Linear adapter and no Slack digest.
+To add a target (Confluence, Google Docs, a wiki in a repository), write a
+`publish-ledger-to-<target>` skill with the same `init`, `push` and `backfill` modes, built on
+`ledger.sh publish --enabled`, `--pending`, `--stale`, `--mark`, `--mark-superseded`,
+`--mark-ratified` and `--url`, and add the value to `publishTarget`'s options. The auto-push hook
+and `ledger-publisher` pick it up by name.
 
 ## Options
 
@@ -208,8 +224,8 @@ Set under the `project-lead@gtibrett` key in plugin options:
 
 | Option | Default | What it does |
 |---|---|---|
-| `publishTarget` | `disk` | `disk` or `notion` |
-| `ledgerPublishParent` | empty | Page the Notion ledger goes under; empty publishes nowhere but disk |
+| `publishTarget` | `disk` | `disk`, or an adapter such as `notion` |
+| `ledgerPublishParent` | empty | Page or folder the published ledger goes under (a Notion page URL for `notion`); empty publishes nowhere but disk |
 | `consultChannels` | empty | Comma-separated channels to consult people in, in order (for example `comment,#project,dm`) |
 | `leadCompactTokens` | `300000` | Turn a lead's token count red at this context size; `0` turns it off (the `Compact` button is always shown) |
 
@@ -221,7 +237,7 @@ A SessionStart hook writes them to `~/.claude/ledgers/config`; `ledger.sh config
 |---|---|
 | `project-planner` | Read-only Opus planner for a lead's planning-heavy turns |
 | `lead-runner` | Haiku lookups for a bound lead |
-| `ledger-publisher` | Haiku Notion publisher |
+| `ledger-publisher` | Haiku publisher for the configured `publishTarget` |
 
 ## Tests
 

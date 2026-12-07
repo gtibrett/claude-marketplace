@@ -20,7 +20,9 @@ Answer from disk and the session list, not from memory. Under 25 lines.
 3. Show: the lead's context size (`STATUS.md`'s Lead context section; the `statusline` mod
    turns the count red and shows a `Compact` button once it reaches the `leadCompactTokens`
    option; the user presses it or runs `/compact`); status by workstream; children with model,
-   effort, state, PR and checks; the **model mix** (children per model, and the Opus share); open
+   effort, state, PR and checks (`STATUS.md` fills PR columns for GitHub repositories when `gh`
+   is installed; for repos under its "Not checked" section, ask `lead-runner` once for their PR
+   state); the **model mix** (children per model, and the Opus share); open
    questions with owners; children waiting on the user.
 4. Then list what needs the user:
    - **unratified lead calls** (`ledger.sh decisions <slug> --unratified`), to ratify or reverse;
