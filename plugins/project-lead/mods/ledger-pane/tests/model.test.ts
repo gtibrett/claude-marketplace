@@ -27,6 +27,12 @@ describe('ledger pane model', () => {
     expect(currentDecisions(rows)).toHaveLength(2)
   })
 
+  test('a ratified decision shows who ratified it and when', () => {
+    const rows = currentDecisions(text)
+    expect(rows.find(l => l.startsWith('- **D4**'))).toMatch(/ Ratified by Alexis on 2026-11-17\.$/)
+    expect(rows.find(l => l.startsWith('- **D2**'))).not.toContain('Ratified by')
+  })
+
   test('limit caps the list', () => {
     expect(currentDecisions(text, 1)).toHaveLength(1)
   })

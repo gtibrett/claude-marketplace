@@ -41,15 +41,33 @@ function superseded(lines: string[]): Set<string> {
   return ids
 }
 
-// Current decisions only, newest first, capped.
+// Ratify appends its own line; like `ledger.sh decisions --current`, show it on the decision.
+function ratifications(lines: string[]): Map<string, string> {
+  const by = new Map<string, string>()
+  for (const line of lines) {
+    const m = /^- Ratified · ([^·]+?) · (D\d+) · Accountable: ([^.]*)/.exec(line)
+    if (m) by.set(m[2], `${m[3]} on ${m[1]}`)
+  }
+
+  return by
+}
+
+// Current decisions only, newest first, capped, each with its ratification if it has one.
 export function currentDecisions(text: string, limit = DECISION_LIMIT): string[] {
-  const rows = text.split('\n').filter(line => DECISION.test(line))
+  const lines = text.split('\n')
+  const rows = lines.filter(line => DECISION.test(line))
   const gone = superseded(rows)
+  const ratified = ratifications(lines)
 
   return rows
     .filter(row => !gone.has(decisionId(row) ?? ''))
     .slice(-limit)
     .reverse()
+    .map(row => {
+      const r = ratified.get(decisionId(row) ?? '')
+
+      return r ? `${row} Ratified by ${r}.` : row
+    })
 }
 
 // Lead calls the user has not confirmed: Accountable: lead, with no later Ratified line.
