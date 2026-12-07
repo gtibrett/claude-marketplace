@@ -197,7 +197,7 @@ allows everything. `ledger.sh leave`, or deleting
   section. Modes: `init`, `push`, and `backfill` (an existing ledger's decisions, once).
   **Auto-push:** when a lead records any decision, a hook tells it to
   dispatch the `ledger-publisher` agent (Haiku), which runs `push`, so no lead turn is spent on
-  the call. It uses the Notion connector only, and needs `publishTarget` set to `notion` and `ledgerPublishParent` non-empty. `status` reports
+  the call. It uses the Notion connector only, and needs `publishTarget` set to `notion`, `ledgerPublishParent` non-empty, and the user's yes for this ledger (`init` and `backfill` record it with `ledger.sh publish <slug> --enable`; a ledger that already has a page counts). `status` reports
   "N decisions unpublished" when anything is pending.
 
 There is no Linear adapter and no Slack digest.
