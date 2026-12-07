@@ -42,15 +42,15 @@ the usual prompt, and your deny and ask rules still apply. Skills can't name the
 ## Install and update
 
 ```bash
-claude plugin install project-lead@evilbrettdesigns
+claude plugin install project-lead@gtibrett
 ```
 
 To update, run all of these. The marketplace refresh is the step people miss; without it the
 update finds nothing new.
 
 ```bash
-claude plugin marketplace update evilbrettdesigns
-claude plugin update project-lead@evilbrettdesigns
+claude plugin marketplace update gtibrett
+claude plugin update project-lead@gtibrett
 ```
 
 Then restart Claude Code. A running session keeps the hooks and mods it started with.
@@ -204,7 +204,7 @@ There is no Linear adapter and no Slack digest.
 
 ## Options
 
-Set under the `project-lead@evilbrettdesigns` key in plugin options:
+Set under the `project-lead@gtibrett` key in plugin options:
 
 | Option | Default | What it does |
 |---|---|---|
