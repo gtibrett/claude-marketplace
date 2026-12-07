@@ -253,6 +253,17 @@ check "mark removes from pending" [ "$(L publish pub --pending | cut -f1 | tr '\
 check "stale lists superseded published row" [ "$(L publish pub --stale | cut -f1)" = D1 ]
 L publish pub --mark-superseded D1 >/dev/null
 check "mark-superseded clears stale" [ -z "$(L publish pub --stale)" ]
+L init rat "Rat" >/dev/null; L leave >/dev/null; L join rat lead >/dev/null
+L decide rat --by lead "Use tabs." "Matches files" >/dev/null
+L decide rat --by lead "Use spaces in YAML." "YAML needs them" >/dev/null
+L ratify rat D2 --by Alexis >/dev/null
+L publish rat --mark D1 D2 >/dev/null
+check "a row published already ratified is not stale" [ -z "$(L publish rat --stale)" ]
+L ratify rat D1 --by Alexis >/dev/null
+check "stale lists a published row ratified later" [ "$(L publish rat --stale | cut -f1,8 | tr '\t' ' ')" = "D1 Ratified" ]
+L publish rat --mark-ratified D1 >/dev/null
+check "mark-ratified clears stale" [ -z "$(L publish rat --stale)" ]
+L leave >/dev/null; L join pub lead "pub lead" >/dev/null
 check "mark rejects unknown id" bash -c "! CLAUDE_CODE_SESSION_ID='$lead' bash '$cli' publish pub --mark D77 2>/dev/null"
 check "child cannot mark" bash -c "! CLAUDE_CODE_SESSION_ID='$child' bash '$cli' publish pub --mark D4 2>/dev/null"
 check "no url yet" bash -c "! CLAUDE_CODE_SESSION_ID='$lead' bash '$cli' publish pub --url 2>/dev/null"

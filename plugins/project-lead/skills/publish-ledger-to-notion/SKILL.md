@@ -52,19 +52,21 @@ PostToolUse hook tells the lead to dispatch the `ledger-publisher` agent), and o
    --url` fails (no page yet), run **init** first, then continue.
 
 1. `ledger.sh publish <slug> --pending` prints one tab-separated line per unpublished decision, of every kind: ID, date, kind, decision, why, Accountable, Consulted, status. If empty,
-   report "nothing pending" and stop.
+   skip steps 3 and 4 (nothing to create) but still do 5 and 6, so a changed row or a Status
+   refresh that failed last time is retried.
 2. `ledger.sh publish <slug> --url` for the page; `notion-fetch` the page to find the Decisions database and its data source.
 3. One `notion-create-pages` call for the pending rows, in the Decisions data source, in
    D-number order. Do not rewrite the page body per decision. A blank field stays empty; never
    invent Consulted. Wording is "the user", never a name, and no D-numbers in shipped text.
 4. `ledger.sh publish <slug> --mark D<n> …` for the rows created, only after the call succeeded.
-5. Superseded rows: `ledger.sh publish <slug> --stale` prints published rows now superseded
-   (same fields; the status names the superseding D-number). For each, find its
-   row in the Decisions data source and `notion-update-page` it, setting Status to
-   Superseded and "Superseded by", then `ledger.sh publish <slug> --mark-superseded D<n> …`.
-   Never delete a row.
+5. Changed rows: `ledger.sh publish <slug> --stale` prints published rows whose status changed
+   since (same fields). For each, find its row in the Decisions data source and
+   `notion-update-page` it: a Superseded row gets Status Superseded and "Superseded by" (the
+   status names the superseding D-number), then `ledger.sh publish <slug> --mark-superseded D<n> …`;
+   a Ratified row gets Status Ratified, then
+   `ledger.sh publish <slug> --mark-ratified D<n> …`. Never delete a row.
 6. Refresh the page's Status section from `STATUS.md` with `notion-update-page`, replacing the section's content.
-7. Report the count pushed.
+7. Report the count pushed and updated, or "nothing pending" when both are zero.
 
 ## backfill `<slug>`
 
