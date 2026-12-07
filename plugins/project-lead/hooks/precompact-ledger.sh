@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# PreCompact: for a bound lead, steer the summary, since settled facts are on disk.
+
+set -uo pipefail
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "$here/ledger.sh"
+
+input=$(cat)
+session_id=$(jq -r '.session_id // empty' <<<"$input" 2>/dev/null) || exit 0
+slug=$(ledger_slug_for_session "$session_id") || exit 0
+# Only a lead is steered and told it leads; any other role in leads is not one.
+ledger_is_lead "$(ledger_root)/$slug" "$session_id" || exit 0
+ledger_compact_instructions "$slug"
+exit 0
