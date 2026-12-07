@@ -30,6 +30,15 @@ fix, then per ledger: guard on or off, `LEDGER.md` size against its injection sh
 rules size, `children.tsv`, the newest context reading and the last
 compaction attempt. It is read-only and never fails on a missing dependency.
 
+## Permissions
+
+The skills call the plugin's ledger CLI as `bash "${CLAUDE_PLUGIN_ROOT}/hooks/ledger.sh" …`. A `PreToolUse` hook
+approves that call without a prompt only when it names the installed path exactly and the rest of the
+command has no `$`, backtick, redirection, separator, backslash or line break. Anything else gets
+the usual prompt, and your deny and ask rules still apply. Skills can't name the plugin's path in
+`allowed-tools`, and a glob such as `bash *ledger.sh*` would also match
+`bash -c '<anything>' ledger.sh`, so the skills pre-approve none of it.
+
 ## Install and update
 
 ```bash
@@ -220,6 +229,7 @@ A SessionStart hook writes them to `~/.claude/ledgers/config`; `ledger.sh config
 claude plugin test plugins/project-lead
 bash plugins/project-lead/hooks/tests/ledger.test.sh
 bash plugins/project-lead/hooks/tests/lead-guard.test.sh
+bash plugins/project-lead/hooks/tests/approve-cli.test.sh
 ```
 
 ## Changelog

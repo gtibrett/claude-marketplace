@@ -4,7 +4,7 @@ description: Join this session to an existing project ledger as a lead (or anoth
   hooks re-inject the ledger and standing rules and the lead-purity guard applies. Use when the
   user asks this session to lead, rejoin or restore a project ledger.
 argument-hint: "<slug> [lead|child] [name] [--parent <lead session id>] [--force]"
-allowed-tools: Read, Bash(bash *ledger.sh*), mcp__ccd_directory__request_directory, mcp__ccd_view__show_pane
+allowed-tools: Read, mcp__ccd_directory__request_directory, mcp__ccd_view__show_pane
 ---
 
 # Project lead: join

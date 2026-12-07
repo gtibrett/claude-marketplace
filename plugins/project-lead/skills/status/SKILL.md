@@ -4,7 +4,7 @@ description: Report a project ledger's state from disk and the session list - wo
   children, model mix, open questions and what needs the user. Use when the user asks a lead
   for project status.
 argument-hint: "[slug]"
-allowed-tools: Read, Bash(bash *ledger.sh*), mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__get_session, Agent
+allowed-tools: Read, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__get_session, Agent
 ---
 
 # Project lead: status
